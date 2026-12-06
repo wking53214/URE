@@ -228,7 +228,7 @@ returns `UNKNOWN` when energy, derivative or volatility is non-finite.
 `risk_score`, `blocked_rate`, `latency_ms`, `queue_saturation` or `retry_rate`, or an empty feed, was turned into a
 floor value and read as `NOMINAL` / `NONE` (EXECUTED 2026-11-15). Now `UREEngine.observe` returns a **fault result**
 for a feed with no telemetry signal at all, or with a signal that is present but not a usable number (`None`, text,
-a boolean, NaN). The result has regime `UNKNOWN`, decision and action `DEGRADE`, `healthy` false and a non-empty
+a boolean, NaN). An integer too large to convert to a float (for example `10**400`) is not caught: it raises `OverflowError` from `observe` instead. The result has regime `UNKNOWN`, decision and action `DEGRADE`, `healthy` false and a non-empty
 `input_fault` naming each problem; it does not move the trajectory, dwell, memory or the observation count, and
 `UREEngine.faults` counts it. The CNS gate answers it `RETRY`, not `PASS`. A partial feed (some signals present, the
 rest absent) is still read as before, and infinity is still clamped to the ceiling.
