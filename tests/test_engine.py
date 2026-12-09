@@ -422,6 +422,26 @@ class TestUnreadableFeedIsAFault:
         assert after["energy"] == before["energy"]
         assert after["faults"] == before["faults"] + 1
 
+    @pytest.mark.parametrize("bad_now", [float("nan"), float("inf"), float("-inf"), 10**400])
+    def test_a_non_finite_now_is_a_fault_and_changes_no_state(self, bad_now) -> None:
+        engine = UREEngine()
+        for i in range(5):
+            engine.observe({"latency_ms": 50, "risk_score": 0.1}, now=float(i))
+        before = engine.snapshot()
+        result = engine.observe({"latency_ms": 50, "risk_score": 0.1}, now=bad_now)
+        assert result.input_fault
+        assert result.regime is SystemRegime.UNKNOWN
+        assert result.decision is GovernanceDecision.DEGRADE
+        assert result.timestamp == result.timestamp and abs(result.timestamp) != float("inf")
+        after = engine.snapshot()
+        assert after["observations"] == before["observations"]
+        assert after["energy"] == before["energy"]
+        assert after["faults"] == before["faults"] + 1
+        # A later observation with a real time is read normally.
+        later = engine.observe({"latency_ms": 50, "risk_score": 0.1}, now=6.0)
+        assert not later.input_fault
+        assert later.regime is not SystemRegime.UNKNOWN
+
     def test_a_partial_feed_is_still_read(self) -> None:
         result = UREEngine().observe({"latency_ms": 120}, now=1.0)
         assert not result.input_fault
