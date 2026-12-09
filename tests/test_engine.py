@@ -312,10 +312,11 @@ class TestConcurrency:
         engine = UREEngine()
         errors: list[BaseException] = []
 
-        def worker(offset: int) -> None:
+        def worker(_: int) -> None:
             try:
-                for index in range(50):
-                    engine.observe(ATTACK, now=float(offset * 50 + index))
+                for _index in range(50):
+                    # One shared time: threads interleave, and an earlier time is refused.
+                    engine.observe(ATTACK, now=1.0)
             except BaseException as exc:  # pragma: no cover - failure path
                 errors.append(exc)
 
@@ -441,6 +442,40 @@ class TestUnreadableFeedIsAFault:
         later = engine.observe({"latency_ms": 50, "risk_score": 0.1}, now=6.0)
         assert not later.input_fault
         assert later.regime is not SystemRegime.UNKNOWN
+
+    def test_a_now_earlier_than_the_last_observation_is_a_fault_and_changes_no_state(self) -> None:
+        engine = UREEngine()
+        for i in range(5):
+            engine.observe({"latency_ms": 50, "risk_score": 0.1}, now=100.0 + i)
+        before = engine.snapshot()
+        depth = engine._trajectory.depth
+        result = engine.observe({"latency_ms": 900, "risk_score": 0.9}, now=50.0)
+        assert result.input_fault
+        assert "earlier" in " ".join(result.input_fault)
+        assert result.regime is SystemRegime.UNKNOWN
+        assert result.decision is GovernanceDecision.DEGRADE
+        after = engine.snapshot()
+        assert after["observations"] == before["observations"]
+        assert after["energy"] == before["energy"]
+        assert after["faults"] == before["faults"] + 1
+        assert engine._trajectory.depth == depth
+        # A later observation with a real, increasing time is read normally.
+        later = engine.observe({"latency_ms": 50, "risk_score": 0.1}, now=105.0)
+        assert not later.input_fault
+        assert later.regime is not SystemRegime.UNKNOWN
+
+    def test_a_repeated_now_is_still_accepted(self) -> None:
+        engine = UREEngine()
+        engine.observe({"latency_ms": 50, "risk_score": 0.1}, now=100.0)
+        again = engine.observe({"latency_ms": 50, "risk_score": 0.1}, now=100.0)
+        assert not again.input_fault
+        assert engine.observations == 2
+
+    def test_a_reset_forgets_the_last_time(self) -> None:
+        engine = UREEngine()
+        engine.observe({"latency_ms": 50}, now=100.0)
+        engine.reset()
+        assert not engine.observe({"latency_ms": 50}, now=1.0).input_fault
 
     def test_a_partial_feed_is_still_read(self) -> None:
         result = UREEngine().observe({"latency_ms": 120}, now=1.0)
