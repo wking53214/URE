@@ -183,6 +183,7 @@ class UREEngine:
         "_dwell",
         "_faults",
         "_last",
+        "_last_time",
         "_lock",
         "_lyapunov",
         "_observations",
@@ -232,6 +233,7 @@ class UREEngine:
         self._observations = 0
         self._faults = 0
         self._last: UREAssessment | None = None
+        self._last_time: float | None = None
         self._lock = threading.RLock()
 
     # -- subsystem access -------------------------------------------------
@@ -323,6 +325,21 @@ class UREEngine:
                 return self._last
 
         with self._lock:
+            if self._last_time is not None and timestamp < self._last_time:
+                # Time that runs backwards would give the trajectory a negative
+                # interval (floored to 1 ms, so a huge velocity) and rewind the
+                # dwell and memory clocks, so refuse it like an unusable signal
+                # and move nothing. An equal time is still accepted.
+                self._faults += 1
+                self._last = UREAssessment.fault(
+                    (
+                        f"now ({timestamp!r}) is earlier than the last accepted "
+                        f"observation ({self._last_time!r})",
+                    ),
+                    timestamp,
+                )
+                return self._last
+            self._last_time = timestamp
             self._observations += 1
 
             # 1. State vector.
@@ -693,5 +710,6 @@ class UREEngine:
             self._observations = 0
             self._faults = 0
             self._last = None
+            self._last_time = None
             if not keep_memory:
                 self._amx.clear()
