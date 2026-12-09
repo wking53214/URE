@@ -36,6 +36,7 @@ concurrent observers cannot interleave into a torn trajectory.
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 from collections.abc import Mapping
@@ -55,6 +56,19 @@ from .trajectory import TrajectoryEngine, TrajectorySnapshot
 from .vaccines import BehavioralVaccineEngine, Immunization, Observation
 
 __all__ = ["GatewayHealthEngine", "UREConfig", "UREEngine"]
+
+
+def _not_finite(value: Any) -> bool:
+    """True for NaN, infinity, or an int too large for a float.
+
+    Anything that is not a number at all is left to fail later as before.
+    """
+    try:
+        return not math.isfinite(value)
+    except OverflowError:
+        return True
+    except TypeError:
+        return False
 
 
 @runtime_checkable
@@ -291,6 +305,13 @@ class UREEngine:
         )
 
         problems = frame.problems()
+        if _not_finite(timestamp):
+            # A NaN or infinite clock would enter the trajectory and dwell
+            # history and poison every later observation, so refuse it the
+            # same way as an unreadable signal. The fault record is stamped
+            # with the wall clock, because the caller's time is unusable.
+            problems = (*problems, f"now is not a finite number ({timestamp!r})")
+            timestamp = time.time()
         if problems:
             # A feed that is empty, or carries a signal that is not a number,
             # says nothing about the system. Report a fault and leave every

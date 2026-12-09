@@ -230,7 +230,7 @@ returns `UNKNOWN` when energy, derivative or volatility is non-finite.
 `risk_score`, `blocked_rate`, `latency_ms`, `queue_saturation` or `retry_rate`, or an empty feed, was turned into a
 floor value and read as `NOMINAL` / `NONE` (EXECUTED 2026-11-15). Now `UREEngine.observe` returns a **fault result**
 for a feed with no telemetry signal at all, or with a signal that is present but not a usable number (`None`, text,
-a boolean, NaN). An integer too large to convert to a float (for example `10**400`) is not caught: it raises `OverflowError` from `observe` instead. The result has regime `UNKNOWN`, decision and action `DEGRADE`, `healthy` false and a non-empty
+a boolean, NaN, or an integer too large for a float such as `10**400`), or when `now` is NaN or infinite. The result has regime `UNKNOWN`, decision and action `DEGRADE`, `healthy` false and a non-empty
 `input_fault` naming each problem; it does not move the trajectory, dwell, memory or the observation count, and
 `UREEngine.faults` counts it. The CNS gate answers it `RETRY`, not `PASS`. A partial feed (some signals present, the
 rest absent) is still read as before, and infinity is still clamped to the ceiling.
@@ -367,12 +367,9 @@ What `UREEngine.observe(telemetry, *, now=None, scope="global")` accepts (EXECUT
 | Every key is optional | An absent signal reads as its floor (`substrate_health` as 1.0), so a partial feed gives a partial picture. |
 | Ranges | Each pressure is clamped into [0, 1] after it is built, so `risk_score` 7.0 reads as 1.0, a negative value reads as 0, and infinity reads as the ceiling. The engine's default adapter also smooths pressures over time (an exponential average, weight 0.4 on the newest sample by default), so one observation does not replace the last. |
 | Numeric text such as `"50"` | Read as a number. |
-| A signal that is present but `None`, text that is not a number, a boolean or NaN | A fault result: regime `UNKNOWN`, decision and action `DEGRADE`, `input_fault` set. The engine's memory and counters do not move. |
+| A signal that is present but `None`, text that is not a number, a boolean, NaN or an integer too large for a float (such as `10**400`) | A fault result: regime `UNKNOWN`, decision and action `DEGRADE`, `input_fault` set. The engine's memory and counters do not move. |
 | A feed with none of the signal keys (an empty dictionary, or only unknown keys) | The same fault result. `reject_rate` is not one of the keys: it is an argument of the legacy `GatewayHealthEngine.assess` and of `build_state_vector` and `build_frame` in `ure_engine/governance_adapter.py`, not a key of `observe`. |
-| An integer too large for a float, such as `10**400` | Raises `OverflowError` from `observe` (not a fault result). |
-| `now` | Seconds as a float; the default is `time.time()`. It is not validated: NaN, infinity and a time earlier than the last observation are accepted, and the one feed tried with NaN or infinity read as `NOMINAL`. A `now` that is not a number raises `TypeError`. Pass a real, increasing time. |
-
-The `OverflowError` and the unchecked `now` are gaps in the code, listed here so a caller can guard them; this README does not change them.
+| `now` | Seconds as a float; the default is `time.time()`. A NaN, infinite or float-overflowing `now` is refused as a fault result, the same as an unusable signal: `input_fault` names it, the engine's state does not move, and the record is stamped with the wall clock. A `now` that is not a number raises `TypeError`. A time earlier than, or equal to, the last observation is still accepted and read as is (the elapsed time is floored at 1 ms, so a step back or a repeat can give a very large velocity); pass a real, increasing time. |
 
 ## Integrations
 

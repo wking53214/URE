@@ -169,12 +169,15 @@ _NUMERIC_FIELDS = (
 
 
 def _unusable(value: Any) -> bool:
-    """True when a present signal cannot be read as a number (None, text, bool, NaN)."""
+    """True when a present signal cannot be read as a number.
+
+    That is None, text, a bool, NaN, or an int too large for a float.
+    """
     if value is None or isinstance(value, bool):
         return True
     try:
         result = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return True
     return result != result
 
@@ -189,7 +192,7 @@ def _as_float(value: Any, default: float = 0.0) -> float:
         return default
     try:
         result = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
     return default if result != result else result  # NaN check
 
