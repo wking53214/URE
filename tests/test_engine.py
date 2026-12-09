@@ -397,6 +397,8 @@ class TestUnreadableFeedIsAFault:
             {"risk_score": "high"},
             {"queue_saturation": float("nan")},
             {"retry_rate": True},
+            {"risk_score": 10**400},  # an int beyond float range
+            {"latency_ms": -(10**400)},
         ],
     )
     def test_bad_feed_reports_a_fault_not_nominal(self, feed) -> None:
