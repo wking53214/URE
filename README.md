@@ -368,7 +368,7 @@ What `UREEngine.observe(telemetry, *, now=None, scope="global")` accepts (EXECUT
 | Ranges | Each pressure is clamped into [0, 1] after it is built, so `risk_score` 7.0 reads as 1.0, a negative value reads as 0, and infinity reads as the ceiling. The engine's default adapter also smooths pressures over time (an exponential average, weight 0.4 on the newest sample by default), so one observation does not replace the last. |
 | Numeric text such as `"50"` | Read as a number. |
 | A signal that is present but `None`, text that is not a number, a boolean or NaN | A fault result: regime `UNKNOWN`, decision and action `DEGRADE`, `input_fault` set. The engine's memory and counters do not move. |
-| A feed with none of the signal keys (an empty dictionary, or only unknown keys) | The same fault result. `reject_rate` is not one of the keys: it is an argument of the legacy `GatewayHealthEngine.assess` only. |
+| A feed with none of the signal keys (an empty dictionary, or only unknown keys) | The same fault result. `reject_rate` is not one of the keys: it is an argument of the legacy `GatewayHealthEngine.assess` and of `build_state_vector` and `build_frame` in `ure_engine/governance_adapter.py`, not a key of `observe`. |
 | An integer too large for a float, such as `10**400` | Raises `OverflowError` from `observe` (not a fault result). |
 | `now` | Seconds as a float; the default is `time.time()`. It is not validated: NaN, infinity and a time earlier than the last observation are accepted, and the one feed tried with NaN or infinity read as `NOMINAL`. A `now` that is not a number raises `TypeError`. Pass a real, increasing time. |
 
