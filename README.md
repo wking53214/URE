@@ -15,7 +15,7 @@ It computes **stability, trajectory, regime, resilience, recovery and
 adaptation**: not a risk score.
 
 ```
-0 runtime dependencies · Python 3.11+ · 367 passed, 3 skipped without CNS (EXECUTED 2026-11-19, not rerun since); 428 passed with CNS 4.0.0 (EXECUTED 2026-11-21)
+0 runtime dependencies · Python 3.11+ · 367 passed, 3 skipped without CNS; 428 passed with CNS 4.4.0 (both EXECUTED 2026-12-09 at `8d8e4c8`)
 ```
 
 ---
@@ -32,7 +32,7 @@ adaptation**: not a risk score.
 - **Basis.** The energy function borrows the Lyapunov framing from control theory (`ure_engine/lyapunov.py`). It is a weighted heuristic. Nothing in this repo proves stability. The regime weights are not derived from production data, because there is none (`docs/PROVENANCE.md`, section 10), and the tests run synthetic telemetry. `docs/INTEGRATION_SENTINEL.md` says its tuning table came from a simulated load generator that is not in this repo and cannot be reproduced from it (INSPECTED 2026-11-16).
 - **Fail behavior.** Non-finite energy is `UNKNOWN`, and so is an unreadable feed (missing or non-numeric telemetry), reported as a fault with `input_fault` set (see fix 4). A partial feed is still read, and infinity is clamped to the ceiling. `hard_block` from a policy bypasses the adaptive threshold.
 
-Status: reference implementation, v2.0. Last checked 2026-11-15 at commit `a6bfda0`. License: Apache-2.0. Maintainer: William N. King.
+Status: reference implementation, v2.0. Last checked 2026-12-09 at commit `8d8e4c8`. License: Apache-2.0. Maintainer: William N. King.
 
 ---
 
@@ -301,7 +301,7 @@ threshold entirely. No system state makes a raw SSN acceptable.
 ```bash
 pip install -e ".[dev]"
 
-pytest                              # 367 passed, 3 skipped on 2026-11-19 without CNS; 428 passed on 2026-11-21 with the cns extra
+pytest                              # 367 passed, 3 skipped without CNS; 428 passed with the cns extra (CNS 4.4.0); checked 2026-12-09
 python examples/incident_walkthrough.py
 ```
 
