@@ -312,10 +312,11 @@ class TestConcurrency:
         engine = UREEngine()
         errors: list[BaseException] = []
 
-        def worker(offset: int) -> None:
+        def worker(_: int) -> None:
             try:
-                for index in range(50):
-                    engine.observe(ATTACK, now=float(offset * 50 + index))
+                for _index in range(50):
+                    # One shared time: threads interleave, and an earlier time is refused.
+                    engine.observe(ATTACK, now=1.0)
             except BaseException as exc:  # pragma: no cover - failure path
                 errors.append(exc)
 

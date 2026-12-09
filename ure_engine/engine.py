@@ -326,19 +326,7 @@ class UREEngine:
 
         with self._lock:
             if self._last_time is not None and timestamp < self._last_time:
-                # Time that runs backwards would give the trajectory a negative
-                # interval (floored to 1 ms, so a huge velocity) and rewind the
-                # dwell and memory clocks, so refuse it like an unusable signal
-                # and move nothing. An equal time is still accepted.
-                self._faults += 1
-                self._last = UREAssessment.fault(
-                    (
-                        f"now ({timestamp!r}) is earlier than the last accepted "
-                        f"observation ({self._last_time!r})",
-                    ),
-                    timestamp,
-                )
-                return self._last
+                return self._refuse_backwards_time(timestamp)
             self._last_time = timestamp
             self._observations += 1
 
@@ -543,6 +531,24 @@ class UREEngine:
     __call__ = observe
 
     # -- policy signal ----------------------------------------------------
+
+    def _refuse_backwards_time(self, timestamp: float) -> UREAssessment:
+        """Fault for a `now` earlier than the last accepted observation.
+
+        Time that runs backwards would give the trajectory a negative interval
+        (floored to 1 ms, so a huge velocity) and rewind the dwell and memory
+        clocks, so it is refused like an unusable signal and moves nothing. An
+        equal time is still accepted. The caller holds the lock.
+        """
+        self._faults += 1
+        self._last = UREAssessment.fault(
+            (
+                f"now ({timestamp!r}) is earlier than the last accepted "
+                f"observation ({self._last_time!r})",
+            ),
+            timestamp,
+        )
+        return self._last
 
     def observe_policy_signal(self, telemetry: PolicyTelemetry) -> None:
         """Feed a policy outcome into AMX and BVE without exposing policy internals.
