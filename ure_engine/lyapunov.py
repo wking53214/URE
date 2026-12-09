@@ -69,10 +69,12 @@ ENERGY_MAX: Final[float] = 1.5
 def compute_energy(state: StateVector, weights: Iterable[float] = ENERGY_WEIGHTS) -> float:
     """Lyapunov energy V(x): 0 at zero pressure, saturating toward :data:`ENERGY_MAX`.
 
-    Squaring each pressure makes the function convex, so simultaneous moderate
-    pressure on several dimensions scores lower than severe pressure on one --
-    which is the correct bias for an engine whose job is to notice concentrated
-    attacks rather than diffuse background load.
+    Squaring each pressure makes the function convex: for the same total
+    pressure, spreading it across several dimensions scores lower than
+    concentrating it on one, which biases the engine toward noticing
+    concentrated attacks rather than diffuse background load. The terms are
+    added, so the bias is not absolute: with equal weights, three pressures at
+    0.6 sum to 1.08 before saturation, above one pressure at 1.0.
     """
     weight_tuple = tuple(weights)
     if len(weight_tuple) != len(PRESSURE_NAMES):

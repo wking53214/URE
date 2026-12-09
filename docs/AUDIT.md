@@ -25,7 +25,7 @@ ghost-buster . --mutate --mutate-timeout 120    # mutation analysis
 | Files scanned | 29 |
 | MAJOR findings | **0** |
 | MINOR findings | 8, all baselined (see below) |
-| Tests | 278 collected, 278 passed, 0 reruns |
+| Tests | 278 collected, 278 passed, 0 reruns at the audit; 370 collected at `8d8e4c8` on 2026-12-09 (367 passed, 3 skipped without CNS) |
 | Committed secrets | 0 (gitleaks 8.21.2) |
 | Structure | 25 modules, 2 entry points, 0 findings |
 | Surviving mutants | **0** |

@@ -15,8 +15,10 @@ It computes **stability, trajectory, regime, resilience, recovery and
 adaptation**: not a risk score.
 
 ```
-0 runtime dependencies · Python 3.11+ · 367 passed, 3 skipped without CNS (EXECUTED 2026-11-19, not rerun since); 428 passed with CNS 4.0.0 (EXECUTED 2026-11-21)
+0 runtime dependencies · Python 3.11+ · 367 passed, 3 skipped without CNS; 428 passed with CNS 4.4.0 (both EXECUTED 2026-12-09 at `8d8e4c8`)
 ```
+
+**Contents:** [Role within the stack](#role-within-tack) | [Quick start](#quick-start) | [The central claim](#the-central-claim) | [Architecture](#architecture) | [Pressures](#the-six-pressures) | [Regimes](#regimes) | [What was fixed](#what-was-fixed-from-the-predecessor) | [Legacy GSA integration](#legacy-gsa-integration) | [The policy seam](#the-policy-seam) | [Install and develop](#install-and-develop) | [Optional CNS connection](#optional-cns-connection) | [Input contract](#input-contract) | [Integrations](#integrations) | [Trust and limits](#trust-and-limits) | [Documents](#documents)
 
 ---
 
@@ -27,12 +29,12 @@ adaptation**: not a risk score.
 - **What it does not own.** Enforcement, policy definition, authentication, evidence custody. A recommendation is not an authorization, and the gateway decides.
 - **Contributes.** Evaluation. An optional CNS gate (`ure_engine/cns_connector.py`) restates the recommendation as a CNS verdict.
 - **Depends on.** Nothing at runtime. CNS is optional (`pip install -e '.[cns]'` from a checkout; the package is not on PyPI, so `pip install 'ure-engine[cns]'` fails, EXECUTED 2026-11-16; the connector's error message prints the install from this repository's address instead).
-- **Depended on by.** UNKNOWN. A legacy GSA import is supported (see below). `docs/INTEGRATION_SENTINEL.md` is a proposal, not an implemented integration.
+- **Depended on by.** CNS's chain code (`chains/full_chain.py`) imports `UREEngine` and `UREGate`, and CNS's connection list (`contracts/cns-links.json`) names URE (read in CNS `911f4b0` on 2026-12-09, a public file read, not run here). No other consumer is known. A legacy GSA import is supported (see below). `docs/INTEGRATION_SENTINEL.md` is a proposal, not an implemented integration.
 - **Verified versus declared.** Verified by tests: the regime model, the guards listed under "What was fixed", and the CNS gate. Declared only: the wider AEGIS block diagram. FORTRESS, WS3 and the dashboard are not in this repo, and GSA is a separate repo. LTE, AMX and BVE are modules here (`ure_engine/lyapunov.py`, `attack_memory.py`, `vaccines.py`; INSPECTED 2026-11-16).
 - **Basis.** The energy function borrows the Lyapunov framing from control theory (`ure_engine/lyapunov.py`). It is a weighted heuristic. Nothing in this repo proves stability. The regime weights are not derived from production data, because there is none (`docs/PROVENANCE.md`, section 10), and the tests run synthetic telemetry. `docs/INTEGRATION_SENTINEL.md` says its tuning table came from a simulated load generator that is not in this repo and cannot be reproduced from it (INSPECTED 2026-11-16).
 - **Fail behavior.** Non-finite energy is `UNKNOWN`, and so is an unreadable feed (missing or non-numeric telemetry), reported as a fault with `input_fault` set (see fix 4). A partial feed is still read, and infinity is clamped to the ceiling. `hard_block` from a policy bypasses the adaptive threshold.
 
-Status: reference implementation, v2.0. Last checked 2026-11-15 at commit `a6bfda0`. License: Apache-2.0. Maintainer: William N. King.
+Status: reference implementation, v2.0. Last checked 2026-12-09 at commit `8d8e4c8`. License: Apache-2.0. Maintainer: William N. King.
 
 ---
 
@@ -301,7 +303,7 @@ threshold entirely. No system state makes a raw SSN acceptable.
 ```bash
 pip install -e ".[dev]"
 
-pytest                              # 367 passed, 3 skipped on 2026-11-19 without CNS; 428 passed on 2026-11-21 with the cns extra
+pytest                              # 367 passed, 3 skipped without CNS; 428 passed with the cns extra (CNS 4.4.0); checked 2026-12-09
 python examples/incident_walkthrough.py
 ```
 
@@ -353,6 +355,41 @@ wrong ever since is actively retired, not merely outvoted. This is what keeps
 the engine from accumulating superstitions.
 
 ---
+
+## Input contract
+
+What `UREEngine.observe(telemetry, *, now=None, scope="global")` accepts (EXECUTED 2026-12-09 at `4f80362`, Python 3.13, by feeding single dictionaries to a fresh engine):
+
+| Input | What happens |
+|---|---|
+| A mapping or a `TelemetryFrame` | Anything else (for example a bare number) raises `TypeError`. |
+| Keys read from a mapping | `risk_score`, `blocked_rate`, `retry_rate`, `latency_volatility`, `queue_saturation`, `drift_metric`, `error_rate` (fractions, meant for [0, 1]); `latency_ms` (milliseconds, against a 1000 ms ceiling); `substrate_health` (1.0 healthy to 0.0 dead, default 1.0); `adversarial_events` (a count, 10 per window saturates); `circuit_state` (`CLOSED`, `HALF_OPEN`, `OPEN`, any case; other text counts as closed); `signatures` and `markers` (lists of opaque strings); `policy` (a `PolicyTelemetry`). Other keys are kept in `extra` and ignored. |
+| Every key is optional | An absent signal reads as its floor (`substrate_health` as 1.0), so a partial feed gives a partial picture. |
+| Ranges | Each pressure is clamped into [0, 1] after it is built, so `risk_score` 7.0 reads as 1.0, a negative value reads as 0, and infinity reads as the ceiling. The engine's default adapter also smooths pressures over time (an exponential average, weight 0.4 on the newest sample by default), so one observation does not replace the last. |
+| Numeric text such as `"50"` | Read as a number. |
+| A signal that is present but `None`, text that is not a number, a boolean or NaN | A fault result: regime `UNKNOWN`, decision and action `DEGRADE`, `input_fault` set. The engine's memory and counters do not move. |
+| A feed with none of the signal keys (an empty dictionary, or only unknown keys) | The same fault result. `reject_rate` is not one of the keys: it is an argument of the legacy `GatewayHealthEngine.assess` and of `build_state_vector` and `build_frame` in `ure_engine/governance_adapter.py`, not a key of `observe`. |
+| An integer too large for a float, such as `10**400` | Raises `OverflowError` from `observe` (not a fault result). |
+| `now` | Seconds as a float; the default is `time.time()`. It is not validated: NaN, infinity and a time earlier than the last observation are accepted, and the one feed tried with NaN or infinity read as `NOMINAL`. A `now` that is not a number raises `TypeError`. Pass a real, increasing time. |
+
+The `OverflowError` and the unchecked `now` are gaps in the code, listed here so a caller can guard them; this README does not change them.
+
+## Integrations
+
+| Integration | Where | State |
+|---|---|---|
+| Legacy GSA interface | `ure_engine/compat.py`: `GatewayHealthEngine`, `ClassificationResult` | Implemented and tested (`tests/test_gsa_compat.py`). The GSA repository was not checked here. |
+| GSA policy adapter | `ure_engine/governance_adapter.py`: `GSATelemetryAdapter`, `GovernanceOutcome` | Implemented. It takes a policy score and verdict shape, never a policy object. |
+| sentinel_os adapter | `ure_engine/sentinel_adapter.py`: `SentinelAdapter`, `SentinelConfig` | Implemented and tested (`tests/test_sentinel_adapter.py`). It turns a circuit-breaker snapshot and queue stats (two mappings) into a telemetry frame. Neither package imports the other, and no file in sentinel_os names `ure_engine` (searched 2026-12-09), so the wiring itself remains the proposal in `docs/INTEGRATION_SENTINEL.md`. |
+| CNS gate | `ure_engine/cns_connector.py`: `UREGate` | Implemented and tested; optional. See "Optional CNS connection" for the verdict table. |
+
+## Trust and limits
+
+- **The input is trusted and unauthenticated.** URE reads whatever mapping it is handed. It does not check who sent it, and `signatures` and `markers` are caller-supplied strings that feed its memory (AMX and BVE). A caller that can send telemetry can influence the regime and what URE learns; the design notes in `docs/ARCHITECTURE.md` (section 7) describe the limits on that, and they are tuned by tests, not proven.
+- **It recommends and enforces nothing.** The recommendation is not an authorization (see "Role Within ≡TACK").
+- **The tuning is synthetic.** The weights, bands and thresholds are not derived from production data; the tests run synthetic telemetry (`docs/PROVENANCE.md`, section 10).
+- **Not proven.** Nothing here proves stability; the energy function is a weighted heuristic.
+- **Tests and evidence.** `pytest` gave 367 passed, 3 skipped without CNS and 428 passed with CNS 4.4.0 on 2026-12-09 at `8d8e4c8`; the three skips are the CNS gate tests, which need the `cns` extra. The counts move with every test added, so re-run `pytest` rather than rely on a number here.
 
 ## Documents
 
