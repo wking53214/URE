@@ -90,7 +90,7 @@ assessment.recommended_threshold # 0.18  (vs 0.81 when nominal)
 print(assessment.explanation)
 ```
 
-The values in the comments are what this code gave on 2026-12-10 at `69f3f51` (threshold 0.1835, shown rounded; 0.81 is a fresh engine fed one quiet observation). No test asserts them, so read them as illustrative.
+The values in the comments are what this code gave on 2026-12-10 at `69f3f51` (threshold 0.1835, shown rounded; 0.81 is a fresh engine fed one quiet observation). No test asserts the numbers, so read them as illustrative. `test_attack_traffic_reaches_the_attacked_regime` (`tests/test_engine.py`) asserts `ATTACKED` and `ISOLATE` for the same telemetry without signatures or markers, after eight observations.
 
 See the whole thing work through a five-phase incident:
 
@@ -117,7 +117,7 @@ earns its own complexity:
 
 Comparable energy. Different answers. That is the whole point.
 
-The energies are the ones `examples/incident_walkthrough.py` prints at the step where each regime first appears (EXECUTED 2026-12-10 at `69f3f51`). No test asserts them. `tests/test_scenarios.py` checks the STRESSED and ATTACKED scenarios end to end; no scenario test covers CASCADING.
+The energies are ones `examples/incident_walkthrough.py` prints (EXECUTED 2026-12-10 at `69f3f51`): `STRESSED` and `CASCADING` at the step where each first appears (t=13, t=33), `ATTACKED` at the last step of the attack phase (t=29; it first appears at t=23 with energy 0.56). No test asserts them. `tests/test_scenarios.py` checks the STRESSED and ATTACKED scenarios end to end; no scenario test covers CASCADING.
 
 ---
 
@@ -349,7 +349,7 @@ The verdict is bound with `cns.gate.subject_digest` to `assessment.to_dict()`, s
 
 ## Design notes worth knowing
 
-**Resilience grows with experience.** A cold engine scores ~0.74 (0.7347 for one quiet observation at `69f3f51`; no test asserts it), not 1.00, because it
+**Resilience grows with experience.** A cold engine scores ~0.74 (0.735 for the `IDLE` frame in `tests/test_engine.py` at `69f3f51`; `test_cold_engine_has_not_learned_anything_yet` asserts only that it lies from 0.70 up to 0.80), not 1.00, because it
 has no vaccines and no memory, and a system that has never met an adversary is
 genuinely less resilient than one that recognizes them. The index climbs as BVE
 acquires vaccines and AMX builds memory.
