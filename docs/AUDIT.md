@@ -2,7 +2,7 @@
 
 URE is scanned with [ghost_tools](https://github.com/wking53214/ghost_tools)
 `ghost_buster` v1.5.0, the same integrity toolkit used on `sentinel_os` and
-`innovation_os`. CI now pins ghost_tools `V1.9.1` (`.github/workflows/ci.yml`). This file records the current state, what was fixed because of
+`innovation_os`. Since 2026-12-11 CI pins ghost_tools 1.11.0 by full commit SHA (`09612f9`, the commit the sibling repositories pin; before that, tag `V1.9.1`) in `.github/workflows/ci.yml`. This file records the current state, what was fixed because of
 it, and what is deliberately left alone.
 
 `.ghost_baseline.json` is tracked, matching the convention in the sibling
@@ -26,7 +26,7 @@ Rows are from the audit unless they give a date or a commit.
 |---|---|
 | Files scanned | 29 |
 | MAJOR findings | **0** |
-| MINOR findings | 8, all baselined (see below). `.ghost_baseline.json` still holds 8. CI run 48432869650 at `69f3f51` (2026-12-09, ghost_tools V1.9.1) reported 5 minor findings beyond the baseline and nothing at major or critical severity |
+| MINOR findings | 8 baselined at the audit (see below), and `.ghost_baseline.json` still holds those 8. Measured 2026-12-11 with ghost_tools 1.11.0 (`09612f9`) and gitleaks 8.21.2, running the CI integrity step locally on `3e378ea` plus the pin change: 6 of the 8 entries still match and are suppressed, 2 match nothing (`engine.py` `observe` grew from 113 to 158 lines and is reported again as new; the `vaccines.py` `trigger`/`observation` disagreement is gone). 7 findings beyond the baseline: 6 minor (`long_function` on `engine.py` `observe` and `regimes.py` `affinities`, `intra_function_duplicate_block` in `tests/test_adversarial.py`, `name_disagreement` `count`/`overflow` in `attack_memory.py`, `assertless_test` on `test_json_is_canonical_and_reproducible`, `stale_baseline`) and 1 major `unmerged_branch`, which the gate exempts. Gate PASS, exit 0. ghost-buster marks the scan `incomplete` because the gate does not name the baseline with `--baseline`; the gate does not read that status. V1.9.1 on the same tree gave the same result without the `assertless_test` finding, which 1.11.0 adds. Earlier: CI run 48432869650 at `69f3f51` (2026-12-09, ghost_tools V1.9.1) reported 5 minor findings beyond the baseline and nothing at major or critical severity |
 | Tests | 278 collected, 278 passed, 0 reruns at the audit; 370 collected at `8d8e4c8` on 2026-12-09 (367 passed, 3 skipped without CNS); 376 passed, 3 skipped without CNS and 437 passed with CNS 4.4.0 at `69f3f51` on 2026-12-10 (Python 3.13) |
 | Committed secrets | 0 (gitleaks 8.21.2) |
 | Structure | 25 modules, 2 entry points, 0 findings |

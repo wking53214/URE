@@ -90,8 +90,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
           # Pinned to a release so a change to Ghost Tools cannot change this
-          # gate without a PR here. Bump the tag on purpose.
-          pip install "git+https://github.com/wking53214/ghost_tools@V1.9.1"
+          # gate without a PR here. Bump it on purpose. ghost_tools 1.11.0, by
+          # full commit SHA: the same commit SWIZZLE, WARDEN and CNS
+          # contracts/warden-stack.json pin (tag v1.11.0 plus its CNS pin move;
+          # the scanner is the same).
+          pip install "git+https://github.com/wking53214/ghost_tools@09612f9f384ad9a0c1db5115264b1bfc9e64369b"
 
       - name: Install gitleaks
         env:
