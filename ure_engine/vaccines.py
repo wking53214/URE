@@ -531,6 +531,18 @@ class BehavioralVaccineEngine:
             self._benign_evidence.clear()
             self._benign_index.clear()
 
+    def clear(self) -> None:
+        """Discard everything learned: vaccines, recent episodes, benign ledger.
+
+        For a memory known to be poisoned. The id counter is kept, so a
+        vaccine synthesized later never reuses the id of a discarded one.
+        """
+        with self._lock:
+            self._vaccines.clear()
+            self._observations.clear()
+            self._benign_evidence.clear()
+            self._benign_index.clear()
+
     # -- introspection ----------------------------------------------------
 
     def __len__(self) -> int:

@@ -10,6 +10,7 @@ import pytest
 
 from ure_engine import (
     GovernanceDecision,
+    Observation,
     RecoveryAction,
     StateVector,
     SystemRegime,
@@ -379,6 +380,33 @@ class TestLifecycle:
         engine.attack_memory.remember("sig-a", severity=0.8, now=0.0)
         engine.reset(keep_memory=False)
         assert len(engine.attack_memory) == 0
+
+    def test_reset_keeps_learned_vaccines_by_default(self) -> None:
+        engine = UREEngine(UREConfig(synthesis_threshold=3))
+        for t in range(3):
+            engine.vaccines.observe(Observation(("probe", "escalate"), True, float(t)))
+        assert len(engine.vaccines) == 1
+        engine.reset()
+        assert len(engine.vaccines) == 1
+
+    def test_full_reset_also_discards_learned_vaccines(self) -> None:
+        engine = UREEngine(UREConfig(synthesis_threshold=3))
+        for t in range(3):
+            engine.vaccines.observe(Observation(("probe", "escalate"), True, float(t)))
+        assert len(engine.vaccines) == 1
+        engine.reset(keep_memory=False)
+        assert len(engine.vaccines) == 0
+        assert engine.snapshot()["vaccines"] == 0
+
+    def test_full_reset_does_not_resynthesize_from_pre_reset_episodes(self) -> None:
+        # One adverse episode after a full reset is one incident, not the
+        # third: the episodes seen before the reset are gone too.
+        engine = UREEngine(UREConfig(synthesis_threshold=3))
+        for t in range(2):
+            engine.vaccines.observe(Observation(("probe", "escalate"), True, float(t)))
+        engine.reset(keep_memory=False)
+        engine.vaccines.observe(Observation(("probe", "escalate"), True, 10.0))
+        assert len(engine.vaccines) == 0
 
     def test_governance_decision_ordering(self) -> None:
         assert GovernanceDecision.ALLOW.restriction < GovernanceDecision.REVIEW.restriction
