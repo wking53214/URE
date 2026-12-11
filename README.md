@@ -15,10 +15,10 @@ It computes **stability, trajectory, regime, resilience, recovery and
 adaptation**: not a risk score.
 
 ```
-0 runtime dependencies · Python 3.11+ · 367 passed, 3 skipped without CNS; 428 passed with CNS 4.4.0 (both EXECUTED 2026-12-09 at `8d8e4c8`)
+0 runtime dependencies · Python 3.11+ · 376 passed, 3 skipped without CNS; 437 passed with CNS 4.4.0 (both EXECUTED 2026-12-10 at `69f3f51`, Python 3.13)
 ```
 
-**Contents:** [Role within the stack](#role-within-tack) | [Quick start](#quick-start) | [The central claim](#the-central-claim) | [Architecture](#architecture) | [Pressures](#the-six-pressures) | [Regimes](#regimes) | [What was fixed](#what-was-fixed-from-the-predecessor) | [Legacy GSA integration](#legacy-gsa-integration) | [The policy seam](#the-policy-seam) | [Install and develop](#install-and-develop) | [Optional CNS connection](#optional-cns-connection) | [Input contract](#input-contract) | [Integrations](#integrations) | [Trust and limits](#trust-and-limits) | [Documents](#documents)
+**Contents:** [Role within the stack](#role-within-tack) | [Quick start](#quick-start) | [The central claim](#the-central-claim) | [Architecture](#architecture) | [Pressures](#the-six-pressures) | [Regimes](#regimes) | [What was fixed](#what-was-fixed-from-the-predecessor) | [Legacy GSA integration](#legacy-gsa-integration) | [The policy seam](#the-policy-seam) | [Install and develop](#install-and-develop) | [Optional CNS connection](#optional-cns-connection) | [Interfaces](#interfaces) | [Input contract](#input-contract) | [Integrations](#integrations) | [Trust and limits](#trust-and-limits) | [Documents](#documents)
 
 ---
 
@@ -26,15 +26,15 @@ adaptation**: not a risk score.
 
 - **What it is.** A stdlib-only resilience engine. It turns gateway telemetry into six pressures, then a regime, a resilience index and a recommended action.
 - **What it owns.** Regime classification, trajectory and energy, attack memory (AMX), behavioral vaccines (BVE), and the recommendation. It evaluates and recommends only.
-- **What it does not own.** Enforcement, policy definition, authentication, evidence custody. A recommendation is not an authorization, and the gateway decides.
+- **What it does not own.** Enforcement, policy definition, authentication, evidence custody. A recommendation is not an authorization, and the gateway decides. `GSATelemetryAdapter.decide` (`ure_engine/governance_adapter.py`) is a helper that combines a policy score with an assessment into a `GovernanceOutcome` such as `DENY`, `QUARANTINE` or `ISOLATE`; it composes a decision, and the caller still enforces it.
 - **Contributes.** Evaluation. An optional CNS gate (`ure_engine/cns_connector.py`) restates the recommendation as a CNS verdict.
 - **Depends on.** Nothing at runtime. CNS is optional (`pip install -e '.[cns]'` from a checkout; the package is not on PyPI, so `pip install 'ure-engine[cns]'` fails, EXECUTED 2026-11-16; the connector's error message prints the install from this repository's address instead).
-- **Depended on by.** CNS's chain code (`chains/full_chain.py`) imports `UREEngine` and `UREGate`, and CNS's connection list (`contracts/cns-links.json`) names URE (read in CNS `911f4b0` on 2026-12-09, a public file read, not run here). No other consumer is known. A legacy GSA import is supported (see below). `docs/INTEGRATION_SENTINEL.md` is a proposal, not an implemented integration.
+- **Depended on by.** CNS's chain code (`chains/full_chain.py`) imports `UREEngine` and `UREGate`, and CNS's connection list (`contracts/cns-links.json`) names URE (read in CNS `911f4b0` on 2026-12-09, a public file read, not run here). No other consumer is known. A legacy GSA import is supported here (see below), but GSA does not use this package: GSA ships its own single-file `ure_engine.py`, which removes AMX, BVE and the recovery planner (read in GSA `5302c0a` on 2026-12-10). `docs/INTEGRATION_SENTINEL.md` is a proposal, not an implemented integration.
 - **Verified versus declared.** Verified by tests: the regime model, the guards listed under "What was fixed", and the CNS gate. Declared only: the wider AEGIS block diagram. FORTRESS, WS3 and the dashboard are not in this repo, and GSA is a separate repo. LTE, AMX and BVE are modules here (`ure_engine/lyapunov.py`, `attack_memory.py`, `vaccines.py`; INSPECTED 2026-11-16).
 - **Basis.** The energy function borrows the Lyapunov framing from control theory (`ure_engine/lyapunov.py`). It is a weighted heuristic. Nothing in this repo proves stability. The regime weights are not derived from production data, because there is none (`docs/PROVENANCE.md`, section 10), and the tests run synthetic telemetry. `docs/INTEGRATION_SENTINEL.md` says its tuning table came from a simulated load generator that is not in this repo and cannot be reproduced from it (INSPECTED 2026-11-16).
-- **Fail behavior.** Non-finite energy is `UNKNOWN`, and so is an unreadable feed (missing or non-numeric telemetry), reported as a fault with `input_fault` set (see fix 4). A partial feed is still read, and infinity is clamped to the ceiling. `hard_block` from a policy bypasses the adaptive threshold.
+- **Fail behavior.** Non-finite energy is `UNKNOWN`, and so is an unreadable feed (missing or non-numeric telemetry), reported as a fault with `input_fault` set (see fix 4). A partial feed is still read, and infinity is clamped to the ceiling. `hard_block` from a policy bypasses the adaptive threshold in `GSATelemetryAdapter.decide`, which returns `DENY`; `UREEngine.observe_policy_signal` only records it in attack memory at severity 1.0.
 
-Status: reference implementation, v2.0. Last checked 2026-12-09 at commit `8d8e4c8`. License: Apache-2.0. Maintainer: William N. King.
+Status: reference implementation, v2.0. Last checked 2026-12-10 at commit `69f3f51`. License: Apache-2.0. Maintainer: William N. King.
 
 ---
 
@@ -56,7 +56,8 @@ archive put it plainly:
 > `ure_engine.py` is the missing resilience subsystem.
 
 This is that subsystem. The legacy import above works, unchanged, against the
-full v2 engine. See [`docs/PROVENANCE.md`](docs/PROVENANCE.md) for where every
+full v2 engine (`tests/test_gsa_compat.py`). GSA itself does not import this
+package; it ships its own single-file `ure_engine.py` (see Integrations). See [`docs/PROVENANCE.md`](docs/PROVENANCE.md) for where every
 component came from.
 
 URE had been dead for four months and had never possessed a repository at any
@@ -89,6 +90,8 @@ assessment.recommended_threshold # 0.18  (vs 0.81 when nominal)
 print(assessment.explanation)
 ```
 
+The values in the comments are what this code gave on 2026-12-10 at `69f3f51` (threshold 0.1835, shown rounded; 0.81 is a fresh engine fed one quiet observation). No test asserts the numbers, so read them as illustrative. `test_attack_traffic_reaches_the_attacked_regime` (`tests/test_engine.py`) asserts `ATTACKED` and `ISOLATE` for the same telemetry without signatures or markers, after eight observations.
+
 See the whole thing work through a five-phase incident:
 
 ```bash
@@ -114,20 +117,24 @@ earns its own complexity:
 
 Comparable energy. Different answers. That is the whole point.
 
+The energies are ones `examples/incident_walkthrough.py` prints (EXECUTED 2026-12-10 at `69f3f51`): `STRESSED` and `CASCADING` at the step where each first appears (t=13, t=33), `ATTACKED` at the last step of the attack phase (t=29; it first appears at t=23 with energy 0.56). No test asserts them. `tests/test_scenarios.py` checks the STRESSED and ATTACKED scenarios end to end; no scenario test covers CASCADING.
+
 ---
 
 ## Architecture
 
+Declared design. Only URE, LTE, AMX and BVE are code in this repo:
+
 ```
 AEGIS
- ├── GSA        Governance Gateway
+ ├── GSA        Governance Gateway            (separate repo)
  ├── URE        Universal Resilience Engine   ← this package
  ├── LTE        Lyapunov Trajectory Engine
  ├── AMX        Attack Memory Exchange
  ├── BVE        Behavioral Vaccine Engine
- ├── FORTRESS   Recovery Authority
- ├── WS3        Universal Telemetry Layer
- └── Executive Dashboard
+ ├── FORTRESS   Recovery Authority            (declared, not in this repo)
+ ├── WS3        Universal Telemetry Layer     (declared, not in this repo)
+ └── Executive Dashboard                      (declared, not in this repo)
 ```
 
 The pipeline, per observation:
@@ -137,8 +144,10 @@ telemetry
    ↓  TelemetryAdapter          project onto six normalized pressures
    ↓  AMX.recall()              does memory recognize this?
    ↓  BVE.immunize()            does it match a learned escalation?
+   ↓  AMX ambient + flood       echo of past attacks, memory-flood pressure
    ↓  LTE                       V(x) and dV/dt
    ↓  TrajectoryEngine          velocity, acceleration, volatility
+   ↓  HostileDwell              sustained hostile exposure, read by the classifier
    ↓  RegimeClassifier          soft classification + confidence + entropy
    ↓  ResilienceIndex           the single executive metric
    ↓  RecoveryPlanner           what to do, with hysteresis
@@ -261,6 +270,8 @@ summary.regime_confidence
 summary.rationale_statement
 ```
 
+The values in the comments are what this call gave on 2026-12-10 at `69f3f51` (0.2564 and 0.3846, shown rounded). No test asserts them.
+
 The full v2 pipeline runs underneath, trajectory analysis, AMX, BVE, adaptive
 thresholds, the legacy interface simply cannot *see* it. When you're ready to
 migrate, `summary.assessment` is the modern `UREAssessment`, and
@@ -290,11 +301,15 @@ engine.observe_policy_signal(PolicyTelemetry(
 ))
 ```
 
-This invariant is enforced mechanically, `test_ure_does_not_import_policy_modules`
-fails if anything in the package ever imports a policy module.
+This invariant is checked by `test_ure_does_not_import_policy_modules`, which
+fails if a module in the package imports `policy_api`, `example_policies` or
+`gsa_gateway`. It is a text match on those three names, not a check for every
+possible policy module.
 
-And absolute rules stay absolute: a policy `hard_block` bypasses the adaptive
-threshold entirely. No system state makes a raw SSN acceptable.
+And absolute rules stay absolute: in `GSATelemetryAdapter.decide`, a policy
+`hard_block` bypasses the adaptive threshold entirely and the outcome is `DENY`
+(`test_hard_block_overrides_everything`). The engine itself only records the
+signal in attack memory. No system state makes a raw SSN acceptable.
 
 ---
 
@@ -303,7 +318,7 @@ threshold entirely. No system state makes a raw SSN acceptable.
 ```bash
 pip install -e ".[dev]"
 
-pytest                              # 367 passed, 3 skipped without CNS; 428 passed with the cns extra (CNS 4.4.0); checked 2026-12-09
+pytest                              # 376 passed, 3 skipped without CNS; 437 passed with the cns extra (CNS 4.4.0); checked 2026-12-10 at 69f3f51
 python examples/incident_walkthrough.py
 ```
 
@@ -334,13 +349,13 @@ The verdict is bound with `cns.gate.subject_digest` to `assessment.to_dict()`, s
 
 ## Design notes worth knowing
 
-**Resilience grows with experience.** A cold engine scores ~0.74, not 1.00, because it
+**Resilience grows with experience.** A cold engine scores ~0.74 (0.735 for the `IDLE` frame in `tests/test_engine.py` at `69f3f51`; `test_cold_engine_has_not_learned_anything_yet` asserts only that it lies from 0.70 up to 0.80), not 1.00, because it
 has no vaccines and no memory, and a system that has never met an adversary is
 genuinely less resilient than one that recognizes them. The index climbs as BVE
 acquires vaccines and AMX builds memory.
 
-**Recovery recommends; it does not act.** URE detects instability, FORTRESS
-decides strategy. An engine that can both declare an emergency and act on it
+**Recovery recommends; it does not act.** URE detects instability; in the AEGIS
+design FORTRESS, which is not in this repo, is meant to decide strategy. An engine that can both declare an emergency and act on it
 can isolate a system on the strength of its own misclassification with nothing
 in the loop to disagree.
 
@@ -356,9 +371,21 @@ the engine from accumulating superstitions.
 
 ---
 
+## Interfaces
+
+Besides `observe` and `observe_policy_signal`, `UREEngine` has:
+
+- `async evaluate(state)`: assesses a pre-built `StateVector`; AMX and BVE are skipped because a bare state vector has no signatures or markers.
+- `export_dwell()` / `import_dwell(state)`: carry the learned hostile-pressure baseline across a restart. A malformed record is refused whole; an accepted one is clamped to `dwell_baseline_ceiling`.
+- `attack_memory.export_profiles()` / `attack_memory.import_profiles(records)`: share AMX memory with peer deployments. Import merges by maximum severity and summed frequency.
+- `reset(keep_memory=True)`: clears energy history, trajectory, planner, dwell, thresholds and counters. AMX memory is kept unless `keep_memory=False`; BVE vaccines are kept either way.
+- `snapshot()`, `faults`, `observations`, `last_assessment`: state for observability.
+
+`UREConfig.for_sentinel_os()` is the preset tuned against the simulated sentinel_os load generator (`docs/INTEGRATION_SENTINEL.md`). `SmoothingAdapter` is the default telemetry adapter's smoothing layer. The full export list is `ure_engine.__all__`.
+
 ## Input contract
 
-What `UREEngine.observe(telemetry, *, now=None, scope="global")` accepts (EXECUTED 2026-12-09 at `4f80362`, Python 3.13, by feeding single dictionaries to a fresh engine):
+What `UREEngine.observe(telemetry, *, now=None, scope="global")` accepts (EXECUTED 2026-12-09 at `4f80362`, Python 3.13, by feeding single dictionaries to a fresh engine; the behaviour in the rows on an integer too large for a float and on `now` landed after that, at `c649ebe`, `f84d425` and `dc5f310`, and is covered by tests in `tests/test_engine.py`, which passed at `69f3f51` on 2026-12-10):
 
 | Input | What happens |
 |---|---|
@@ -375,7 +402,7 @@ What `UREEngine.observe(telemetry, *, now=None, scope="global")` accepts (EXECUT
 
 | Integration | Where | State |
 |---|---|---|
-| Legacy GSA interface | `ure_engine/compat.py`: `GatewayHealthEngine`, `ClassificationResult` | Implemented and tested (`tests/test_gsa_compat.py`). The GSA repository was not checked here. |
+| Legacy GSA interface | `ure_engine/compat.py`: `GatewayHealthEngine`, `ClassificationResult` | Implemented and tested (`tests/test_gsa_compat.py`). GSA does not use it: GSA's gateway imports these names from its own single-file `ure_engine.py` (GSA `gsa_gateway.py`, read at GSA `5302c0a` on 2026-12-10). |
 | GSA policy adapter | `ure_engine/governance_adapter.py`: `GSATelemetryAdapter`, `GovernanceOutcome` | Implemented. It takes a policy score and verdict shape, never a policy object. |
 | sentinel_os adapter | `ure_engine/sentinel_adapter.py`: `SentinelAdapter`, `SentinelConfig` | Implemented and tested (`tests/test_sentinel_adapter.py`). It turns a circuit-breaker snapshot and queue stats (two mappings) into a telemetry frame. Neither package imports the other, and no file in sentinel_os names `ure_engine` (searched 2026-12-09), so the wiring itself remains the proposal in `docs/INTEGRATION_SENTINEL.md`. |
 | CNS gate | `ure_engine/cns_connector.py`: `UREGate` | Implemented and tested; optional. See "Optional CNS connection" for the verdict table. |
@@ -383,10 +410,11 @@ What `UREEngine.observe(telemetry, *, now=None, scope="global")` accepts (EXECUT
 ## Trust and limits
 
 - **The input is trusted and unauthenticated.** URE reads whatever mapping it is handed. It does not check who sent it, and `signatures` and `markers` are caller-supplied strings that feed its memory (AMX and BVE). A caller that can send telemetry can influence the regime and what URE learns; the design notes in `docs/ARCHITECTURE.md` (section 7) describe the limits on that, and they are tuned by tests, not proven.
+- **Imported state is trusted too.** `import_dwell` and `attack_memory.import_profiles` accept caller-supplied records that shape future regimes, so whoever can supply them can influence URE the same way telemetry can. `import_dwell` clamps to the configured ceiling; neither checks where the record came from.
 - **It recommends and enforces nothing.** The recommendation is not an authorization (see "Role Within ≡TACK").
 - **The tuning is synthetic.** The weights, bands and thresholds are not derived from production data; the tests run synthetic telemetry (`docs/PROVENANCE.md`, section 10).
 - **Not proven.** Nothing here proves stability; the energy function is a weighted heuristic.
-- **Tests and evidence.** `pytest` gave 367 passed, 3 skipped without CNS and 428 passed with CNS 4.4.0 on 2026-12-09 at `8d8e4c8`; the three skips are the CNS gate tests, which need the `cns` extra. The counts move with every test added, so re-run `pytest` rather than rely on a number here.
+- **Tests and evidence.** `pytest` gave 376 passed, 3 skipped without CNS and 437 passed with CNS 4.4.0 on 2026-12-10 at `69f3f51`; the three skips are the CNS gate tests, which need the `cns` extra. The counts move with every test added, so re-run `pytest` rather than rely on a number here.
 
 ## Documents
 
@@ -395,7 +423,7 @@ What `UREEngine.observe(telemetry, *, now=None, scope="global")` accepts (EXECUT
 | [`RECONSTRUCTION.md`](RECONSTRUCTION.md) | How this repository was rebuilt, and why it was possible |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | The full design, decision by decision |
 | [`docs/PROVENANCE.md`](docs/PROVENANCE.md) | Source-by-source lineage, with evidence classes |
-| [`docs/AUDIT.md`](docs/AUDIT.md) | ghost_buster integrity scan: 0 MAJOR, 0 surviving mutants, and what is baselined |
+| [`docs/AUDIT.md`](docs/AUDIT.md) | ghost_buster integrity scan: 0 MAJOR, 0 surviving mutants, and what is baselined, at the audit; the current CI result is dated there |
 | [`docs/INTEGRATION_SENTINEL.md`](docs/INTEGRATION_SENTINEL.md) | Proposal for wiring URE to sentinel_os: adapter, tuned constants, staged rollout, red-team caveats |
 
 ---

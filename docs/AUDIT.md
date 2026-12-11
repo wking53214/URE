@@ -2,7 +2,7 @@
 
 URE is scanned with [ghost_tools](https://github.com/wking53214/ghost_tools)
 `ghost_buster` v1.5.0, the same integrity toolkit used on `sentinel_os` and
-`innovation_os`. This file records the current state, what was fixed because of
+`innovation_os`. CI now pins ghost_tools `V1.9.1` (`.github/workflows/ci.yml`). This file records the current state, what was fixed because of
 it, and what is deliberately left alone.
 
 `.ghost_baseline.json` is tracked, matching the convention in the sibling
@@ -20,12 +20,14 @@ ghost-buster . --mutate --mutate-timeout 120    # mutation analysis
 
 ## Current state
 
+Rows are from the audit unless they give a date or a commit.
+
 | | |
 |---|---|
 | Files scanned | 29 |
 | MAJOR findings | **0** |
-| MINOR findings | 8, all baselined (see below) |
-| Tests | 278 collected, 278 passed, 0 reruns at the audit; 370 collected at `8d8e4c8` on 2026-12-09 (367 passed, 3 skipped without CNS) |
+| MINOR findings | 8, all baselined (see below). `.ghost_baseline.json` still holds 8. CI run 48432869650 at `69f3f51` (2026-12-09, ghost_tools V1.9.1) reported 5 minor findings beyond the baseline and nothing at major or critical severity |
+| Tests | 278 collected, 278 passed, 0 reruns at the audit; 370 collected at `8d8e4c8` on 2026-12-09 (367 passed, 3 skipped without CNS); 376 passed, 3 skipped without CNS and 437 passed with CNS 4.4.0 at `69f3f51` on 2026-12-10 (Python 3.13) |
 | Committed secrets | 0 (gitleaks 8.21.2) |
 | Structure | 25 modules, 2 entry points, 0 findings |
 | Surviving mutants | **0** |
@@ -137,7 +139,7 @@ is new since this baseline was accepted. Mutation analysis runs inside the same
 step, measured at about 9 seconds on this suite, which is cheap enough to run
 on every push rather than on a schedule.
 
-Verified in a clean checkout, both directions:
+Verified in a clean checkout at the audit, both directions (the latest CI result is under Current state):
 
 | Condition | Result |
 |---|---|
