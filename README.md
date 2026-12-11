@@ -378,7 +378,7 @@ Besides `observe` and `observe_policy_signal`, `UREEngine` has:
 - `async evaluate(state)`: assesses a pre-built `StateVector`; AMX and BVE are skipped because a bare state vector has no signatures or markers.
 - `export_dwell()` / `import_dwell(state)`: carry the learned hostile-pressure baseline across a restart. A malformed record is refused whole; an accepted one is clamped to `dwell_baseline_ceiling`.
 - `attack_memory.export_profiles()` / `attack_memory.import_profiles(records)`: share AMX memory with peer deployments. Import merges by maximum severity and summed frequency.
-- `reset(keep_memory=True)`: clears energy history, trajectory, planner, dwell, thresholds and counters. AMX memory is kept unless `keep_memory=False`; BVE vaccines are kept either way.
+- `reset(keep_memory=True)`: clears energy history, trajectory, planner, dwell, thresholds and counters. AMX memory and BVE vaccines are kept unless `keep_memory=False`, which clears both (for BVE also its recent episodes and benign ledger).
 - `snapshot()`, `faults`, `observations`, `last_assessment`: state for observability.
 
 `UREConfig.for_sentinel_os()` is the preset tuned against the simulated sentinel_os load generator (`docs/INTEGRATION_SENTINEL.md`). `SmoothingAdapter` is the default telemetry adapter's smoothing layer. The full export list is `ure_engine.__all__`.

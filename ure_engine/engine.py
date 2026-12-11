@@ -702,8 +702,9 @@ class UREEngine:
         """Clear trajectory history.
 
         ``keep_memory`` defaults to True: restarting a process should not
-        discard what the deployment has learned about its adversaries. Pass
-        False only when the memory is known to be poisoned.
+        discard what the deployment has learned about its adversaries (AMX
+        attack memory and BVE vaccines). Pass False only when the memory is
+        known to be poisoned; both are then cleared.
         """
         with self._lock:
             self._lyapunov.reset()
@@ -719,3 +720,4 @@ class UREEngine:
             self._last_time = None
             if not keep_memory:
                 self._amx.clear()
+                self._bve.clear()
