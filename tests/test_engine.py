@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import threading
 
 import pytest
@@ -326,6 +327,36 @@ class TestConcurrency:
             thread.start()
         for thread in threads:
             thread.join()
+
+        assert not errors
+        assert engine.observations == 400
+
+    def test_concurrent_observation_with_default_clock_counts_every_call(self) -> None:
+        # The default clock is read per call. A thread that reads the clock
+        # first but takes the lock second must not be refused as backwards
+        # time, so every one of the 400 readings has to be counted.
+        engine = UREEngine()
+        errors: list[BaseException] = []
+        start = threading.Barrier(8)
+
+        def worker(_: int) -> None:
+            try:
+                start.wait()
+                for _index in range(50):
+                    engine.observe(ATTACK)
+            except BaseException as exc:  # pragma: no cover - failure path
+                errors.append(exc)
+
+        previous = sys.getswitchinterval()
+        sys.setswitchinterval(1e-6)
+        try:
+            threads = [threading.Thread(target=worker, args=(n,)) for n in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        finally:
+            sys.setswitchinterval(previous)
 
         assert not errors
         assert engine.observations == 400
