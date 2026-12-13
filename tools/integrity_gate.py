@@ -90,6 +90,7 @@ import json
 import subprocess
 import sys
 from collections import Counter
+from pathlib import Path
 
 #: Severities that fail the build. Everything else is reported only.
 BLOCKING: frozenset[str] = frozenset({"major", "critical"})
@@ -98,6 +99,9 @@ BLOCKING: frozenset[str] = frozenset({"major", "critical"})
 #: deliberately tiny: every entry is a hole, and each one is justified in
 #: docs/AUDIT.md.
 EXEMPT_DETECTORS: frozenset[str] = frozenset({"unmerged_branch"})
+
+#: The baseline ghost-buster reads from the scanned folder by default.
+BASELINE_FILE = ".ghost_baseline.json"
 
 
 def is_exempt(finding: dict[str, object]) -> bool:
@@ -129,6 +133,15 @@ def run_scan(
         "--trust",  # consent to executing this repository's own test suite
         "--json",
     ]
+    # Name the baseline ghost-buster would pick up anyway, so the scan takes
+    # it on purpose. Found implicitly, a baseline that hides anything makes
+    # ghost-buster report the scan as "incomplete". Only when the file exists:
+    # a named baseline that is missing is a usage error (exit 2), where a
+    # missing implicit one is an empty baseline, and this keeps that case as
+    # it was.
+    baseline = Path(path) / BASELINE_FILE
+    if baseline.is_file():
+        command += ["--baseline", str(baseline)]
     if secrets_binary:
         command += ["--secrets", "--secrets-binary", secrets_binary]
     else:
