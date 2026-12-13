@@ -108,9 +108,10 @@ jobs:
 
       - name: Integrity gate
         # One step, one gating rule. Blocks on any NEW major/critical finding,
-        # mutation analysis included. The 8 accepted minor findings live in
+        # mutation analysis included. The 10 accepted minor findings live in
         # .ghost_baseline.json with a written justification each in
-        # docs/AUDIT.md; anything beyond them fails the build.
+        # docs/AUDIT.md, which the gate names with --baseline; a major or
+        # critical finding beyond them fails the build.
         #
         # Deliberately not gating on ghost-buster's exit code: it exits
         # non-zero for INFORMATIONAL findings too (its own blind spots), so a

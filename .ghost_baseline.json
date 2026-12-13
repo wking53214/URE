@@ -8,7 +8,7 @@
     "disposition": null,
     "disposition_note": "",
     "evidence": {
-      "absolute_file": "/home/user/ure/examples/incident_walkthrough.py",
+      "absolute_file": null,
       "file": "examples/incident_walkthrough.py",
       "line_end": 119,
       "line_start": 37,
@@ -31,30 +31,7 @@
     "disposition": null,
     "disposition_note": "",
     "evidence": {
-      "absolute_file": "/home/user/ure/ure_engine/engine.py",
-      "file": "ure_engine/engine.py",
-      "line_end": 325,
-      "line_start": 212,
-      "related_files": [],
-      "snippet": null
-    },
-    "first_seen": "2026-09-11T19:20:12.392288+00:00",
-    "id": "ghost-08c76abc6931",
-    "layer": "mechanical",
-    "severity": "minor",
-    "status": "suppressed",
-    "summary": "'observe' spans 113 lines (threshold 80)"
-  },
-  {
-    "attributes": {},
-    "category": "complexity",
-    "confidence": null,
-    "detail": "Line-count proxy for the 'Long Method' smell, not true cyclomatic complexity -- a long function that's mostly a flat sequence of simple statements is a weaker signal than a short function with deep branching. Treat as a prompt to look, not a verdict.",
-    "detector": "long_function",
-    "disposition": null,
-    "disposition_note": "",
-    "evidence": {
-      "absolute_file": "/home/user/ure/ure_engine/governance_adapter.py",
+      "absolute_file": null,
       "file": "ure_engine/governance_adapter.py",
       "line_end": 300,
       "line_start": 177,
@@ -77,7 +54,7 @@
     "disposition": null,
     "disposition_note": "",
     "evidence": {
-      "absolute_file": "/home/user/ure/ure_engine/recovery.py",
+      "absolute_file": null,
       "file": "ure_engine/recovery.py",
       "line_end": 301,
       "line_start": 162,
@@ -100,7 +77,7 @@
     "disposition": null,
     "disposition_note": "",
     "evidence": {
-      "absolute_file": "/home/user/ure/examples/incident_walkthrough.py",
+      "absolute_file": null,
       "file": "examples/incident_walkthrough.py",
       "line_end": 50,
       "line_start": 50,
@@ -125,7 +102,7 @@
     "disposition": null,
     "disposition_note": "",
     "evidence": {
-      "absolute_file": "/home/user/ure/ure_engine/governance_adapter.py",
+      "absolute_file": null,
       "file": "ure_engine/governance_adapter.py",
       "line_end": 290,
       "line_start": 290,
@@ -145,37 +122,12 @@
     "attributes": {},
     "category": "naming",
     "confidence": null,
-    "detail": "The parameter `trigger` is only ever passed a variable named `observation`, and `observation` is only ever passed to `trigger` -- 1 call site(s) in vaccines.py.\nA one-to-one correspondence is the only case where two names provably denote the same thing: a parameter taking several variables is doing its job, and renaming it would collide with a name legitimately in use. Which of the two should win is yours to pick -- the parameter is the contract, the variable is the caller's local, and neither is automatically right.",
-    "detector": "name_disagreement",
-    "disposition": null,
-    "disposition_note": "",
-    "evidence": {
-      "absolute_file": "/home/user/ure/ure_engine/vaccines.py",
-      "file": "ure_engine/vaccines.py",
-      "line_end": null,
-      "line_start": 222,
-      "related_files": [
-        "ure_engine/vaccines.py"
-      ],
-      "snippet": null
-    },
-    "first_seen": "2026-09-11T19:20:12.721571+00:00",
-    "id": "ghost-6cb72888d2e4",
-    "layer": "mechanical",
-    "severity": "minor",
-    "status": "suppressed",
-    "summary": "`trigger` and `observation` are one value under two names, across 1 file(s)"
-  },
-  {
-    "attributes": {},
-    "category": "naming",
-    "confidence": null,
     "detail": "The parameter `x` is only ever passed a variable named `normalized_energy`, and `normalized_energy` is only ever passed to `x` -- 2 call site(s) in regimes.py.\nA one-to-one correspondence is the only case where two names provably denote the same thing: a parameter taking several variables is doing its job, and renaming it would collide with a name legitimately in use. Which of the two should win is yours to pick -- the parameter is the contract, the variable is the caller's local, and neither is automatically right.",
     "detector": "name_disagreement",
     "disposition": null,
     "disposition_note": "",
     "evidence": {
-      "absolute_file": "/home/user/ure/ure_engine/regimes.py",
+      "absolute_file": null,
       "file": "ure_engine/regimes.py",
       "line_end": null,
       "line_start": 163,
@@ -190,5 +142,101 @@
     "severity": "minor",
     "status": "suppressed",
     "summary": "`x` and `normalized_energy` are one value under two names, across 1 file(s)"
+  },
+  {
+    "attributes": {},
+    "category": "complexity",
+    "confidence": null,
+    "detail": "Line-count proxy for the 'Long Method' smell, not true cyclomatic complexity -- a long function that's mostly a flat sequence of simple statements is a weaker signal than a short function with deep branching. Treat as a prompt to look, not a verdict.",
+    "detector": "long_function",
+    "disposition": "suppress",
+    "disposition_note": "Deliberate design. observe is the ordered ten-step pipeline documented in docs/ARCHITECTURE.md section 2, and the order is load-bearing (AMX and BVE run before energy and classification). It was baselined at 113 lines as ghost-08c76abc6931; the growth to 158 is the fault guards for unreadable telemetry and a non-finite clock, the backwards-clock refusal, the AMX flood term and hostile dwell, each commented in place. Splitting it would scatter the ordering under the engine lock. See docs/AUDIT.md.",
+    "evidence": {
+      "absolute_file": null,
+      "file": "ure_engine/engine.py",
+      "line_end": 452,
+      "line_start": 294,
+      "related_files": [],
+      "snippet": null
+    },
+    "first_seen": "2026-12-13T00:57:09.370375+00:00",
+    "id": "ghost-a10b9386b548",
+    "layer": "mechanical",
+    "severity": "minor",
+    "status": "suppressed",
+    "summary": "'observe' spans 158 lines (threshold 80)"
+  },
+  {
+    "attributes": {},
+    "category": "complexity",
+    "confidence": null,
+    "detail": "Line-count proxy for the 'Long Method' smell, not true cyclomatic complexity -- a long function that's mostly a flat sequence of simple statements is a weaker signal than a short function with deep branching. Treat as a prompt to look, not a verdict.",
+    "detector": "long_function",
+    "disposition": "suppress",
+    "disposition_note": "False positive for the line-count proxy. affinities is one docstring plus a single dict literal of six regime formulas; about half of its 95 lines are the docstring and comments recording why each formula has its shape, with no branching. Splitting the formulas apart would hide that they are scored side by side and normalized together. See docs/AUDIT.md.",
+    "evidence": {
+      "absolute_file": null,
+      "file": "ure_engine/regimes.py",
+      "line_end": 349,
+      "line_start": 254,
+      "related_files": [],
+      "snippet": null
+    },
+    "first_seen": "2026-12-13T00:57:09.374103+00:00",
+    "id": "ghost-51089b90dc92",
+    "layer": "mechanical",
+    "severity": "minor",
+    "status": "suppressed",
+    "summary": "'affinities' spans 95 lines (threshold 80)"
+  },
+  {
+    "attributes": {},
+    "category": "duplication",
+    "confidence": null,
+    "detail": "Structural fingerprint match within one function, not a whole-function match (near_duplicate_function's detection is blind to this shape). Typical real cause: several branches each hand-build the same kind of object or perform the same sequence of calls -- worth a single shared helper if the branches really are doing the same thing, not just a coincidental resemblance.",
+    "detector": "intra_function_duplicate_block",
+    "disposition": "suppress",
+    "disposition_note": "Deliberate design in a test. The two repeated remember calls build two separate memories, one overflowed far past capacity and one overflowed by a quarter, to pin both ends of the flood_pressure ramp. The parallel shape is the point of the test. See docs/AUDIT.md.",
+    "evidence": {
+      "absolute_file": null,
+      "file": "tests/test_adversarial.py",
+      "line_end": 830,
+      "line_start": 830,
+      "related_files": [
+        "tests/test_adversarial.py:841-841"
+      ],
+      "snippet": null
+    },
+    "first_seen": "2026-12-13T00:57:09.431985+00:00",
+    "id": "ghost-f54b51d710e1",
+    "layer": "mechanical",
+    "severity": "minor",
+    "status": "suppressed",
+    "summary": "'test_displacing_corroborated_memory_does_read_as_a_flood' repeats the same single statement 2 times (lines 830-830, 841-841): same shape, names/literals differ"
+  },
+  {
+    "attributes": {},
+    "category": "naming",
+    "confidence": null,
+    "detail": "The parameter `count` is only ever passed a variable named `overflow`, and `overflow` is only ever passed to `count` -- 1 call site(s) in attack_memory.py.\nA one-to-one correspondence is the only case where two names provably denote the same thing: a parameter taking several variables is doing its job, and renaming it would collide with a name legitimately in use. Which of the two should win is yours to pick -- the parameter is the contract, the variable is the caller's local, and neither is automatically right.",
+    "detector": "name_disagreement",
+    "disposition": "suppress",
+    "disposition_note": "Deliberate naming. At the caller, overflow is how far the memory exceeds capacity; _note_displacement is a private helper that records how many corroborated profiles were pushed out, and the caller's eviction loop makes the two equal. Each name is accurate in its own scope; renaming either would make one of them less precise. See docs/AUDIT.md.",
+    "evidence": {
+      "absolute_file": null,
+      "file": "ure_engine/attack_memory.py",
+      "line_end": null,
+      "line_start": 390,
+      "related_files": [
+        "ure_engine/attack_memory.py"
+      ],
+      "snippet": null
+    },
+    "first_seen": "2026-12-13T00:57:09.578106+00:00",
+    "id": "ghost-7167bb8f6883",
+    "layer": "mechanical",
+    "severity": "minor",
+    "status": "suppressed",
+    "summary": "`count` and `overflow` are one value under two names, across 1 file(s)"
   }
 ]
