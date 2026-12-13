@@ -150,11 +150,11 @@
     "detail": "Line-count proxy for the 'Long Method' smell, not true cyclomatic complexity -- a long function that's mostly a flat sequence of simple statements is a weaker signal than a short function with deep branching. Treat as a prompt to look, not a verdict.",
     "detector": "long_function",
     "disposition": "suppress",
-    "disposition_note": "Deliberate design. observe is the ordered ten-step pipeline documented in docs/ARCHITECTURE.md section 2, and the order is load-bearing (AMX and BVE run before energy and classification). It was baselined at 113 lines as ghost-08c76abc6931; the growth to 158 is the fault guards for unreadable telemetry and a non-finite clock, the backwards-clock refusal, the AMX flood term and hostile dwell, each commented in place. Splitting it would scatter the ordering under the engine lock. See docs/AUDIT.md.",
+    "disposition_note": "Deliberate design. observe is the ordered ten-step pipeline documented in docs/ARCHITECTURE.md section 2, and the order is load-bearing (AMX and BVE run before energy and classification). It was baselined at 113 lines as ghost-08c76abc6931; the growth to 158 is the fault guards for unreadable telemetry and a non-finite clock, the backwards-clock refusal, the AMX flood term and hostile dwell, each commented in place. The growth from 158 to 164 lines is the default clock read moving under the lock, the only change to this function; it takes the finding from minor to major (160 lines or more), re-accepted at that severity. Splitting it would scatter the ordering under the engine lock. See docs/AUDIT.md.",
     "evidence": {
       "absolute_file": null,
       "file": "ure_engine/engine.py",
-      "line_end": 452,
+      "line_end": 458,
       "line_start": 294,
       "related_files": [],
       "snippet": null
@@ -162,9 +162,9 @@
     "first_seen": "2026-12-13T00:57:09.370375+00:00",
     "id": "ghost-a10b9386b548",
     "layer": "mechanical",
-    "severity": "minor",
+    "severity": "major",
     "status": "suppressed",
-    "summary": "'observe' spans 158 lines (threshold 80)"
+    "summary": "'observe' spans 164 lines (threshold 80)"
   },
   {
     "attributes": {},
