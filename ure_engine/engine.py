@@ -299,7 +299,9 @@ class UREEngine:
         scope: str = "global",
     ) -> UREAssessment:
         """Run the full pipeline over one telemetry observation."""
-        timestamp = time.time() if now is None else now
+        # None means the default clock, which is read under the lock below so
+        # that clock order and lock order agree.
+        timestamp = now
         frame = (
             telemetry
             if isinstance(telemetry, TelemetryFrame)
@@ -307,7 +309,7 @@ class UREEngine:
         )
 
         problems = frame.problems()
-        if _not_finite(timestamp):
+        if timestamp is not None and _not_finite(timestamp):
             # A NaN or infinite clock would enter the trajectory and dwell
             # history and poison every later observation, so refuse it the
             # same way as an unreadable signal. The fault record is stamped
@@ -321,10 +323,14 @@ class UREEngine:
             # read as health nor move the trajectory, dwell or memory.
             with self._lock:
                 self._faults += 1
-                self._last = UREAssessment.fault(problems, timestamp)
+                self._last = UREAssessment.fault(
+                    problems, time.time() if timestamp is None else timestamp
+                )
                 return self._last
 
         with self._lock:
+            if timestamp is None:
+                timestamp = time.time()
             if self._last_time is not None and timestamp < self._last_time:
                 return self._refuse_backwards_time(timestamp)
             self._last_time = timestamp
