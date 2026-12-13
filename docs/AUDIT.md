@@ -13,10 +13,15 @@ repositories. `.ghost_ledger.json` is run history and is gitignored.
 ```bash
 ghost-buster . --trust --secrets                # standard scan
 ghost-buster . --mutate --mutate-timeout 120    # mutation analysis
+
+# what the CI integrity job runs (Python 3.12, ghost_tools 09612f9, gitleaks 8.21.2)
+python tools/integrity_gate.py . --secrets-binary /path/to/gitleaks --mutate --mutate-timeout 120
 ```
 
 `--trust` records consent for the tool to execute this repository's test suite.
-`--secrets` needs gitleaks on PATH.
+`--secrets` needs gitleaks on PATH. The gate adds `--trust` and `--json`
+itself, `--secrets --secrets-binary` when given a gitleaks path, and
+`--baseline` naming `.ghost_baseline.json` in the scanned folder.
 
 ## Current state
 
@@ -26,8 +31,8 @@ Rows are from the audit unless they give a date or a commit.
 |---|---|
 | Files scanned | 29 |
 | MAJOR findings | **0** |
-| MINOR findings | 8 baselined at the audit (see below), and `.ghost_baseline.json` still holds those 8. Measured 2026-12-11 with ghost_tools 1.11.0 (`09612f9`) and gitleaks 8.21.2, running the CI integrity step locally on `3e378ea` plus the pin change: 6 of the 8 entries still match and are suppressed, 2 match nothing (`engine.py` `observe` grew from 113 to 158 lines and is reported again as new; the `vaccines.py` `trigger`/`observation` disagreement is gone). 7 findings beyond the baseline: 6 minor (`long_function` on `engine.py` `observe` and `regimes.py` `affinities`, `intra_function_duplicate_block` in `tests/test_adversarial.py`, `name_disagreement` `count`/`overflow` in `attack_memory.py`, `assertless_test` on `test_json_is_canonical_and_reproducible`, `stale_baseline`) and 1 major `unmerged_branch`, which the gate exempts. Gate PASS, exit 0. ghost-buster marks the scan `incomplete` because the gate does not name the baseline with `--baseline`; the gate does not read that status. V1.9.1 on the same tree gave the same result without the `assertless_test` finding, which 1.11.0 adds. Earlier: CI run 48432869650 at `69f3f51` (2026-12-09, ghost_tools V1.9.1) reported 5 minor findings beyond the baseline and nothing at major or critical severity |
-| Tests | 278 collected, 278 passed, 0 reruns at the audit; 370 collected at `8d8e4c8` on 2026-12-09 (367 passed, 3 skipped without CNS); 376 passed, 3 skipped without CNS and 437 passed with CNS 4.4.0 at `69f3f51` on 2026-12-10 (Python 3.13) |
+| MINOR findings | 10 baselined (see below) and 1 open item beyond the baseline (see "Open items"). Measured 2026-12-13 with ghost_tools 1.11.0 (`09612f9`), gitleaks 8.21.2 and Python 3.12, running the CI integrity step locally on `ff279ec` plus the baseline and gate changes of that date: all 10 entries match and are suppressed, none is stale. 2 findings beyond the baseline: 1 minor (`assertless_test` on `test_json_is_canonical_and_reproducible`, open) and 1 major `unmerged_branch`, present only because the branch is ahead of `origin/main` and exempted by the gate. Gate PASS, exit 0. With `--baseline` named, ghost-buster reports scan `status` `ok`; its only unmeasured rows are `kernel` and `ledger`, both opt-in and not requested. What changed that day: the 2 stale entries were removed (`observe` at 113 lines, whose finding now has a new id because the line count is in its summary, and the `vaccines.py` `trigger`/`observation` disagreement, which no longer fires), and 4 findings were accepted after review with a `disposition_note` each (below). Previously, measured 2026-12-11 with ghost_tools 1.11.0 (`09612f9`) and gitleaks 8.21.2, running the CI integrity step locally on `3e378ea` plus the pin change: 6 of the 8 entries still match and are suppressed, 2 match nothing (`engine.py` `observe` grew from 113 to 158 lines and is reported again as new; the `vaccines.py` `trigger`/`observation` disagreement is gone). 7 findings beyond the baseline: 6 minor (`long_function` on `engine.py` `observe` and `regimes.py` `affinities`, `intra_function_duplicate_block` in `tests/test_adversarial.py`, `name_disagreement` `count`/`overflow` in `attack_memory.py`, `assertless_test` on `test_json_is_canonical_and_reproducible`, `stale_baseline`) and 1 major `unmerged_branch`, which the gate exempts. Gate PASS, exit 0. ghost-buster marks the scan `incomplete` because the gate does not name the baseline with `--baseline`; the gate does not read that status. V1.9.1 on the same tree gave the same result without the `assertless_test` finding, which 1.11.0 adds. Earlier: CI run 48432869650 at `69f3f51` (2026-12-09, ghost_tools V1.9.1) reported 5 minor findings beyond the baseline and nothing at major or critical severity |
+| Tests | 278 collected, 278 passed, 0 reruns at the audit; 370 collected at `8d8e4c8` on 2026-12-09 (367 passed, 3 skipped without CNS); 376 passed, 3 skipped without CNS and 437 passed with CNS 4.4.0 at `69f3f51` on 2026-12-10 (Python 3.13); 379 passed, 3 skipped without CNS at `ff279ec` and after the 2026-12-13 changes, the same both times (Python 3.12) |
 | Committed secrets | 0 (gitleaks 8.21.2) |
 | Structure | 25 modules, 2 entry points, 0 findings |
 | Surviving mutants | **0** |
@@ -75,13 +80,20 @@ pure waste. Now passed directly. Demo output is byte-identical.
 
 ## What is baselined, and why
 
-All 8 are MINOR. None are suppressed silently; each is a judgment recorded here.
+All 10 are MINOR. None are suppressed silently; each is a judgment recorded here.
+The 8 baselined at the audit carry their reason here only; the 4 accepted on
+2026-12-13 also carry it in their `disposition_note` in `.ghost_baseline.json`,
+recorded with `ghost-triage --set ID=suppress:NOTE` and written by
+`ghost_buster.baseline.Baseline.accept`, the function behind `ghost-buster
+--accept`. The flag itself was not used because it accepts every current
+finding, the open item below included.
 
-### `long_function` x4
+### `long_function` x5
 
 | Location | Lines |
 |---|---|
-| `ure_engine/engine.py:212` `observe` | 113 |
+| `ure_engine/engine.py:294` `observe` | 158 (113 at the audit) |
+| `ure_engine/regimes.py:254` `affinities` | 95 (accepted 2026-12-13) |
 | `ure_engine/governance_adapter.py:177` `decide` | 123 |
 | `ure_engine/recovery.py:162` `_propose` | 139 |
 | `examples/incident_walkthrough.py:37` `phases` | 82 |
@@ -91,11 +103,20 @@ rather than cyclomatic complexity: "a long function that's mostly a flat
 sequence of simple statements is a weaker signal than a short function with
 deep branching."
 
-All four are flat sequences, and in three of them the flatness is the design:
+All five are flat sequences, and in four of them the flatness is the design:
 
 * `observe` is the ten-step pipeline that `docs/ARCHITECTURE.md` section 2
   documents in order. Splitting it would hide the ordering, and the ordering is
-  load-bearing (AMX and BVE must run before classification).
+  load-bearing (AMX and BVE must run before classification). It grew from 113
+  to 158 lines after the audit: the fault guards for unreadable telemetry and
+  a non-finite clock, the backwards-clock refusal, the AMX flood term and
+  hostile dwell, each commented in place. Re-accepted 2026-12-13 for the same
+  reason. If it keeps growing, the input guards before the lock are the part
+  that could move out without touching the ordering.
+* `affinities` is a docstring and one dict literal of six regime formulas, no
+  branching. About half of its 95 lines are the docstring and the comments
+  that say why each formula has its shape; the formulas are scored side by
+  side and normalized together, which splitting would hide.
 * `decide` is a precedence ladder with four documented tiers. The precedence is
   the contract; breaking it into helpers would scatter it.
 * `_propose` is a regime-to-action dispatch, one branch per regime, each
@@ -103,31 +124,55 @@ All four are flat sequences, and in three of them the flatness is the design:
 
 Kept as is. Revisit if branching depth grows rather than length.
 
-### `intra_function_duplicate_block` x2
+### `intra_function_duplicate_block` x3
 
 `governance_adapter.py:290` and `incident_walkthrough.py:50`. Single repeated
 statements with differing literals, inside branches that are deliberately
 parallel in shape. Extracting a helper for one statement would cost more
 indirection than it saves.
 
+`tests/test_adversarial.py:830` (accepted 2026-12-13), in
+`test_displacing_corroborated_memory_does_read_as_a_flood`: the two repeated
+`remember` calls build two separate memories, one overflowed far past capacity
+and one by a quarter, to pin both ends of the `flood_pressure` ramp. The
+parallel shape is the point of the test.
+
 ### `name_disagreement` x2
 
-* `ure_engine/vaccines.py:222`, parameter `trigger` versus local `observation`.
-  `trigger` names the parameter's role (the observation that triggered
-  synthesis), which is more informative at the callee than `observation`.
-  Kept.
+* `ure_engine/attack_memory.py:390` (accepted 2026-12-13), parameter `count`
+  of the private helper `_note_displacement` versus the caller's local
+  `overflow`. At the caller, `overflow` is how far the memory exceeds
+  capacity; the helper records how many corroborated profiles were pushed
+  out, and the caller's eviction loop makes the two equal. Each name is
+  accurate in its own scope. Kept.
 * `ure_engine/regimes.py:163`, parameter `x` versus local `normalized_energy`.
   `x` is the parameter of the generic math helpers `_bump` and `_gate`, which
   are deliberately domain-agnostic. Naming it `normalized_energy` would bind a
   general function to one caller's meaning. Kept.
 
 Both are genuine 1:1 disagreements and the tool is right to surface them. The
-decision in each case is that the callee's name is the better one.
+decision for `x` is that the callee's name is the better one; for `count` and
+`overflow`, that both are.
+
+The `vaccines.py:222` `trigger`/`observation` entry baselined at the audit no
+longer fires and was removed from the baseline on 2026-12-13.
+
+## Open items
+
+Findings left beyond the baseline on purpose. They are reported on every scan
+and do not block the gate (minor).
+
+| Since | Finding | Why it is open |
+|---|---|---|
+| 2026-12-11 (first reported by ghost_tools 1.11.0) | `assertless_test` `ghost-722c0030dbeb`, `tests/test_engine.py:343` `TestSerializationAndIntrospection::test_json_is_canonical_and_reproducible` | Its only assertion is `assessment.to_json() == assessment.to_json()`, which the detector reads as a tautology. It is weaker than its name: checked 2026-12-13 in a scratch copy, removing both `sort_keys=True` and the compact separators from `UREAssessment.to_json` left the test passing, so it does not check that the JSON is canonical. A real weakness in an existing test; the test is not edited by an integrity run. The fix is to assert the canonical form (sorted keys, compact separators) or equality across two independently built engines. |
 
 ## The CI gate
 
 `.github/workflows/ci.yml` runs an `integrity` job on every push and pull
-request. It installs ghost_tools and gitleaks, then runs:
+request. It installs ghost_tools and gitleaks, then runs (the gate names
+`.ghost_baseline.json` in the scanned folder with `--baseline` when the file exists, so
+ghost-buster takes the baseline on purpose and does not report the scan as
+`incomplete`; a missing file is still read as an empty baseline, as before):
 
 ```bash
 python tools/integrity_gate.py . --secrets-binary /tmp/gitleaks --mutate --mutate-timeout 120
@@ -198,7 +243,8 @@ and found nothing." Recording the reasons, as it asks:
 | `boundary` | Not applicable | Single repository reaching for no unprovided packages. URE has zero runtime dependencies, so there is no boundary to scan. |
 | `kernel` | Not applicable | Opt-in, requires `--kernel PATH` pointing at a kernel spec. URE defines no kernel contract. |
 | `correlate` | Nothing to connect | No second finding source to correlate against. |
-| `branches` | Disabled in the gate | `unmerged_branch` reports MAJOR when a branch has commits not in the default branch. On a pull request that is the definition of a pull request, and the detector states it "has no visibility into GitHub pull-request state". Left on, it would fail every PR by construction. Run `ghost-buster .` without `--no-branches` locally when you do want the check. |
+| `branches` | Runs; `unmerged_branch` filtered by the gate (see "The one detector the gate filters") | `unmerged_branch` reports MAJOR when a branch has commits not in the default branch. On a pull request that is the definition of a pull request, and the detector states it "has no visibility into GitHub pull-request state". Left blocking, it would fail every PR by construction, so the gate exempts that one detector instead of passing `--no-branches`. |
+| `ledger` | Not run | Opt-in (`--ledger` or `--ledger-path FILE`) in ghost_tools 1.11.0; the gate does not request it. `.ghost_ledger.json` stays gitignored. |
 
 These are configuration facts, not defects, which is why they are documented
 here rather than carried in the baseline: they depend on run history and would
