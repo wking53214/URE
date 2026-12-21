@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from typing import Any
 
 import pytest
 
@@ -18,6 +19,7 @@ from ure_engine import (
     GatewayHealthEngine,
     GovernanceDecision,
     GSATelemetryAdapter,
+    RecoveryAction,
     StateVector,
     SystemRegime,
     UREEngine,
@@ -183,6 +185,73 @@ class TestDerivedFields:
         )
         payload = json.loads(json.dumps(summary.to_dict()))
         assert payload["result_status"] == summary.result_status.value
+
+
+_QUIET = {"reject_rate": 0.0, "retry_rate": 0.0, "latency_ms": 0.0, "backlog": 0}
+
+
+def _as_observe_feed(reading: dict[str, Any]) -> dict[str, Any]:
+    """The same reading, spelled as the keys ``UREEngine.observe`` reads."""
+    backlog = reading["backlog"]
+    return {
+        "risk_score": reading["reject_rate"],
+        "blocked_rate": reading["reject_rate"],
+        "retry_rate": reading["retry_rate"],
+        "latency_ms": reading["latency_ms"],
+        "queue_saturation": None if backlog is None else backlog / 256,
+    }
+
+
+class TestUnreadableLegacyInput:
+    """A broken reading on the legacy path is a fault, as it is in ``observe``."""
+
+    @pytest.mark.parametrize("name", list(_QUIET))
+    @pytest.mark.parametrize("bad", [float("nan"), None])
+    def test_a_nan_or_none_reading_is_a_fault_not_nominal(
+        self, name: str, bad: float | None
+    ) -> None:
+        engine = GatewayHealthEngine(backlog_capacity=256)
+        summary = engine.assess(**{**_QUIET, name: bad})
+        assessment = summary.assessment
+        assert assessment.input_fault
+        assert name in assessment.input_fault[0]
+        assert assessment.regime is SystemRegime.UNKNOWN
+        assert assessment.decision is GovernanceDecision.DEGRADE
+        assert assessment.recommended_action is RecoveryAction.DEGRADE
+        assert summary.result_status.value == "UNKNOWN"
+        assert engine.engine.faults == 1
+
+    def test_zero_is_still_a_quiet_reading(self) -> None:
+        summary = GatewayHealthEngine(backlog_capacity=256).assess(**_QUIET)
+        assert summary.assessment.input_fault == ()
+        assert summary.dominant_regime.value == "NOMINAL"
+        assert summary.result_status.value == "NEUTRAL"
+
+    @pytest.mark.parametrize(
+        "over",
+        [
+            {},
+            {"reject_rate": 0.6},
+            {"reject_rate": float("nan")},
+            {"reject_rate": float("inf")},
+            {"reject_rate": float("-inf")},
+            {"reject_rate": None},
+            {"retry_rate": float("nan")},
+            {"latency_ms": float("nan")},
+            {"latency_ms": float("inf")},
+            {"backlog": float("nan")},
+            {"backlog": None},
+        ],
+    )
+    def test_the_shim_is_never_calmer_than_observe_on_the_same_reading(
+        self, over: dict[str, Any]
+    ) -> None:
+        reading = {**_QUIET, **over}
+        legacy = GatewayHealthEngine(backlog_capacity=256).assess(**reading).assessment
+        modern = UREEngine().observe(_as_observe_feed(reading))
+        assert legacy.decision.restriction >= modern.decision.restriction
+        assert legacy.regime.severity >= modern.regime.severity
+        assert bool(legacy.input_fault) == bool(modern.input_fault)
 
 
 class TestMigrationPath:
