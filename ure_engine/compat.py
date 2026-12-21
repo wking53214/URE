@@ -72,6 +72,7 @@ from .engine import UREConfig, UREEngine
 from .governance_adapter import GSATelemetryAdapter
 from .lyapunov import ENERGY_MAX
 from .state_vector import clamp
+from .telemetry import TelemetryFrame
 
 __all__ = [
     "ClassificationResult",
@@ -172,11 +173,21 @@ class CompatGatewayHealthEngine:
         backlog: int,
     ) -> ClassificationResult:
         """The legacy call. Returns the legacy shape, computed the modern way."""
-        frame = self._adapter.build_frame(
+        problems = _unreadable(
             reject_rate=reject_rate,
             retry_rate=retry_rate,
             latency_ms=latency_ms,
             backlog=backlog,
+        )
+        frame = (
+            TelemetryFrame(faults=problems)
+            if problems
+            else self._adapter.build_frame(
+                reject_rate=reject_rate,
+                retry_rate=retry_rate,
+                latency_ms=latency_ms,
+                backlog=backlog,
+            )
         )
         assessment = self._engine.observe(frame)
 
@@ -216,6 +227,21 @@ class CompatGatewayHealthEngine:
     async def evaluate(self, state: Any) -> Any:
         """Async entry point satisfying :class:`~ure_engine.engine.GatewayHealthEngine`."""
         return await self._engine.evaluate(state)
+
+
+def _unreadable(**signals: Any) -> tuple[str, ...]:
+    """The legacy arguments that are None or NaN, named as ``observe`` names them.
+
+    ``build_frame`` clamps NaN to the floor, so without this check a broken
+    reading would read as a quiet system here while the engine, given the same
+    reading, reports a fault. Infinity is not refused: it clamps to the
+    ceiling, as it does in ``observe``.
+    """
+    return tuple(
+        f"{name} is present but not a usable number ({value!r})"
+        for name, value in signals.items()
+        if value is None or value != value
+    )
 
 
 def binary_entropy(p: float) -> float:
