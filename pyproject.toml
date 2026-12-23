@@ -34,7 +34,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4", "mypy>=1.8", "ruff>=0.3"]
+dev = ["pytest>=7.4", "mypy>=1.8", "ruff==0.17.8"]
 # Optional: lets URE's recommendation be asked as a CNS gate (ure_engine.cns_connector). Nothing in URE imports CNS otherwise.
 cns = ["cns @ git+https://github.com/wking53214/CNS.git@v4.5.1"]
 
