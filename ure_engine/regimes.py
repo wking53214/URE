@@ -167,7 +167,7 @@ _ADAPTING_WIDTH: Final[float] = 0.25
 #: Normalized energy below which CASCADING carries no evidence at all. At the
 #: default ceiling of 1.5 this is an absolute energy of ~0.98, matching the
 #: predecessor's calibrated `energy >= 1.0` cascade band.
-_CASCADE_FLOOR: Final[float] = 0.65
+CASCADE_FLOOR: Final[float] = 0.65
 
 
 def _bump(x: float, centre: float, width: float) -> float:
@@ -333,7 +333,7 @@ class RegimeClassifier:
                 * 1.6
             ),
             # Failures inducing failures: near saturation, rising, and broadly
-            # breaking. The energy term is gated at _CASCADE_FLOOR rather than
+            # breaking. The energy term is gated at CASCADE_FLOOR rather than
             # merely weighted, because a steep *legitimate* load ramp looks
             # identical to a cascade in every other respect -- rising energy,
             # high failure and resource pressure -- and calling it CASCADING
@@ -341,7 +341,7 @@ class RegimeClassifier:
             # be genuinely near collapse is what separates the two, and it
             # matches the predecessor's calibrated `energy >= 1.0` band.
             SystemRegime.CASCADING: (
-                (_gate(normalized_energy, _CASCADE_FLOOR) ** 2)
+                (_gate(normalized_energy, CASCADE_FLOOR) ** 2)
                 * rising
                 * (0.30 + 0.70 * breaking)
                 * 3.6

@@ -124,6 +124,57 @@ class TestIncidentLifecycle:
         assert held.recovery_vector.controls.get("reduce_rate_limit") is True
 
 
+QUIET = {"risk_score": 0.03, "latency_ms": 60.0, "queue_saturation": 0.05}
+COLLAPSED = {
+    "risk_score": 0.05,
+    "retry_rate": 1.0,
+    "error_rate": 1.0,
+    "latency_ms": 1000.0,
+    "queue_saturation": 1.0,
+    "substrate_health": 0.0,
+    "circuit_state": "OPEN",
+}
+
+
+class TestACollapseThatStaysCollapsed:
+    """CASCADING is only seen while energy climbs; QUARANTINE must outlast the climb."""
+
+    @staticmethod
+    def collapse(engine: UREEngine, steps: int = 60) -> list[str]:
+        assessed = run(engine, [QUIET] * 10 + [COLLAPSED] * steps)
+        return [assessment.recommended_action.value for assessment in assessed[10:]]
+
+    def test_quarantine_is_not_released_while_nothing_has_improved(self) -> None:
+        # Until 2026-12-28 this fell back to THROTTLE after 8 observations.
+        engine = UREEngine()
+        actions = self.collapse(engine)
+        entered = actions.index("QUARANTINE")
+        assert set(actions[entered:]) == {"QUARANTINE"}
+        last = engine.last_assessment
+        assert last is not None and last.recovery_vector is not None
+        assert last.regime is SystemRegime.STRESSED, "precondition: no longer CASCADING"
+        assert "has not lifted" in last.recovery_vector.rationale
+        assert last.recovery_vector.controls["stop_admission"] is True
+
+    def test_quarantine_is_released_soon_after_the_system_recovers(self) -> None:
+        engine = UREEngine()
+        self.collapse(engine)
+        after = run(engine, [QUIET] * 20, start=100.0)
+        assert after[0].recommended_action is RecoveryAction.QUARANTINE
+        assert after[5].recommended_action is not RecoveryAction.QUARANTINE
+        assert after[-1].recommended_action is RecoveryAction.NONE
+
+    def test_refused_clients_retrying_do_not_keep_the_quarantine_in_force(self) -> None:
+        # Quarantine refuses everyone and refused clients retry. If that counted
+        # as the collapse continuing, the quarantine would be its own evidence.
+        engine = UREEngine()
+        self.collapse(engine)
+        refused = dict(QUIET, risk_score=1.0, blocked_rate=1.0, retry_rate=1.0)
+        after = run(engine, [refused] * 20, start=100.0)
+        assert after[-1].lyapunov_energy > 1.0, "precondition: still in the cascade band"
+        assert after[-1].recommended_action is RecoveryAction.ISOLATE
+
+
 class TestLearningAcrossAnIncident:
     def test_the_engine_ends_the_incident_knowing_more_than_it_started(self) -> None:
         engine = UREEngine(UREConfig(synthesis_threshold=3))

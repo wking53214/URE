@@ -308,7 +308,13 @@ recurrence of that class of defect.
 - **Energy saturation loses trajectory.** Once `V(x)` is pinned near 1.5 there
   is no headroom left for a derivative to register, so a system already at the
   ceiling cannot be seen to be "rising". CASCADING detection depends on
-  catching the climb, not the plateau.
+  catching the climb, not the plateau. Once QUARANTINE has been recommended it
+  is kept through the plateau (`docs/ARCHITECTURE.md`, Hysteresis), but it has to
+  be entered first.
+- **Slow polling can miss a collapse.** The trend is measured per second. A
+  sudden total failure sampled every 10 s or 60 s never read as CASCADING, so
+  THROTTLE was recommended and QUARANTINE never was; at 1 s and 5 s it was
+  (EXECUTED 2026-12-28, default configuration, synthetic telemetry).
 - **Regime affinity weights are calibrated, not learned.** They are fitted to
   the archive's calibration points and validated by sweep and scenario tests.
   They are not derived from production data, because there is none.
