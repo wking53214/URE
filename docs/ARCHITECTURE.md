@@ -449,6 +449,18 @@ Two implementation details that are easy to get wrong, and were:
   QUARANTINE and whose controls say resume admission, and it will obey the
   controls.
 
+QUARANTINE has one more condition. CASCADING needs *rising* energy, so a system
+that collapses and stays collapsed is reclassified STRESSED or ATTACKED within a
+few observations, without having improved. Until 2026-12-28 that released
+QUARANTINE to THROTTLE or ISOLATE at the bottom of the collapse. The planner now
+keeps QUARANTINE while energy is above the cascade floor and resource pressure is
+at least 0.5 (a judgement, not a fitted value), and starts counting
+`restore_patience` once that lifts. It reads resource pressure only, because
+QUARANTINE cannot cause it: failure pressure includes retries, refused clients
+retry, and a quarantine that read them would keep itself in force. The regime
+label is not changed by this. A collapse with an idle queue and a healthy
+substrate is not held.
+
 ### URE recommends; it does not act
 
 FORTRESS executes. An engine that can both declare an emergency and act on it

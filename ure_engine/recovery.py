@@ -35,6 +35,12 @@ slow. A system that drops back to NOMINAL for one sample and immediately
 un-throttles will re-enter STRESSED on the next sample and oscillate, and an
 oscillating control loop is worse than either fixed state. The planner requires
 sustained improvement before recommending RESTORE.
+
+QUARANTINE has one more condition. CASCADING is only recognized while energy is
+climbing, so a system that collapses and stays collapsed stops being classified
+CASCADING within a few observations, without having improved. While energy is
+still in the cascade band and resource pressure is still high, the planner keeps
+QUARANTINE, and the patience count starts only once that lifts.
 """
 
 from __future__ import annotations
@@ -45,7 +51,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Final
 
-from .regimes import RegimeProfile, SystemRegime
+from .lyapunov import ENERGY_MAX
+from .regimes import CASCADE_FLOOR, RegimeProfile, SystemRegime
 from .state_vector import StateVector, clamp
 
 __all__ = [
@@ -79,6 +86,27 @@ _DISRUPTION: Final[dict[RecoveryAction, int]] = {
     RecoveryAction.ISOLATE: 4,
     RecoveryAction.QUARANTINE: 5,
 }
+
+
+#: Resource pressure at which a quarantined system counts as still exhausted. A
+#: judgement (half the range), not a fitted value.
+_STILL_EXHAUSTED: Final[float] = 0.5
+
+
+def _still_collapsed(state: StateVector, energy: float) -> bool:
+    """True while energy is in the cascade band and the substrate is exhausted.
+
+    Resource pressure (queue, substrate health) is the only pressure read here
+    because QUARANTINE cannot cause it: stopping admission drains a queue.
+    Failure pressure includes retries, and clients retry when they are refused,
+    so reading it would let a quarantine keep itself in force after the system
+    had recovered. Threat alone does not hold it either: stopping all service
+    is the outcome an attacker wants.
+    """
+    return (
+        energy > CASCADE_FLOOR * ENERGY_MAX
+        and state.resource_pressure >= _STILL_EXHAUSTED
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +184,19 @@ class RecoveryPlanner:
         proposed = self._propose(
             state, profile, energy, derivative, resilience, campaign, scope
         )
-        self._proposals.append(proposed.action)
+        if self._applied is RecoveryAction.QUARANTINE and _still_collapsed(state, energy):
+            # A collapse that has stopped climbing is no longer CASCADING, but
+            # it has not improved. This is evidence from the current reading,
+            # not from the hold, so it ends when the reading does.
+            self._proposals.append(RecoveryAction.QUARANTINE)
+            if proposed.action is not RecoveryAction.QUARANTINE:
+                return self._hold(
+                    proposed,
+                    f"energy {energy:.2f} is still in the cascade band and resource "
+                    "pressure is still high, so the collapse has not lifted.",
+                )
+        else:
+            self._proposals.append(proposed.action)
         return self._damp(proposed)
 
     def _propose(
@@ -314,13 +354,17 @@ class RecoveryPlanner:
         if len(recent) < self._restore_patience or any(
             action.disruption > proposed.action.disruption for action in recent
         ):
-            return self._hold(proposed)
+            return self._hold(
+                proposed,
+                "improvement has not been sustained long enough to release controls "
+                "without risking oscillation.",
+            )
 
         self._applied = proposed.action
         self._applied_vector = proposed
         return proposed
 
-    def _hold(self, proposed: RecoveryVector) -> RecoveryVector:
+    def _hold(self, proposed: RecoveryVector, reason: str) -> RecoveryVector:
         """Keep the controls currently in force, and say why.
 
         The held vector carries the *applied* action's controls, not the
@@ -335,8 +379,7 @@ class RecoveryPlanner:
             controls=held.controls,
             rationale=(
                 f"Holding {held.action.value} (hysteresis): conditions suggest "
-                f"{proposed.action.value}, but improvement has not been sustained "
-                "long enough to release controls without risking oscillation."
+                f"{proposed.action.value}, but {reason}"
             ),
             scope=proposed.scope,
         )
