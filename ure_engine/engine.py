@@ -387,6 +387,7 @@ class UREEngine:
                 volatility=motion.volatility,
                 recall_strength=max(recall.strength, immunization.best_match),
                 dwell=dwell,
+                climb=self._lyapunov.climb,
             )
 
             # 7. Resilience index.
@@ -474,7 +475,12 @@ class UREEngine:
             motion = self._trajectory.update(timestamp, energy, state)
             dwell = self._dwell.update(state, timestamp)
             profile = self._classifier.classify(
-                state, energy, derivative, volatility=motion.volatility, dwell=dwell
+                state,
+                energy,
+                derivative,
+                volatility=motion.volatility,
+                dwell=dwell,
+                climb=self._lyapunov.climb,
             )
             breakdown = self._resilience.compute(
                 energy=energy,

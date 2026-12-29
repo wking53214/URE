@@ -171,16 +171,33 @@ class LyapunovTrajectoryEngine:
         rather than infinite).
         """
         recent = list(self._history)[-self._slope_window :]
-        if len(recent) < 2:
+        if not recent:
             return 0.0
-
-        n = float(len(recent))
         t0 = recent[0].timestamp
         # Re-base time at the window start: absolute epoch seconds are ~1e9 and
         # squaring them loses float precision in the covariance term.
-        times = [s.timestamp - t0 for s in recent]
-        energies = [s.energy for s in recent]
+        return self._slope([s.timestamp - t0 for s in recent], [s.energy for s in recent])
 
+    @property
+    def climb(self) -> float:
+        """The faster of dV/dt per second and energy gained per reading, >= 0.
+
+        dV/dt shrinks as readings get further apart: the same total collapse
+        climbs ten times slower on paper when polled every 10 s. Per reading it
+        looks the same at any spacing, so this is what a collapse is judged on.
+        With readings a second or less apart the per-second slope is the larger,
+        and nothing changes.
+        """
+        energies = [s.energy for s in list(self._history)[-self._slope_window :]]
+        per_reading = self._slope([float(i) for i in range(len(energies))], energies)
+        return max(0.0, self.derivative, per_reading)
+
+    @staticmethod
+    def _slope(times: list[float], energies: list[float]) -> float:
+        """Least-squares slope, or 0.0 where it is undefined."""
+        if len(times) < 2:
+            return 0.0
+        n = float(len(times))
         mean_t = sum(times) / n
         mean_e = sum(energies) / n
         variance = sum((t - mean_t) ** 2 for t in times)

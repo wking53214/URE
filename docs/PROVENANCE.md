@@ -311,10 +311,17 @@ recurrence of that class of defect.
   catching the climb, not the plateau. Once QUARANTINE has been recommended it
   is kept through the plateau (`docs/ARCHITECTURE.md`, Hysteresis), but it has to
   be entered first.
-- **Slow polling can miss a collapse.** The trend is measured per second. A
-  sudden total failure sampled every 10 s or 60 s never read as CASCADING, so
-  THROTTLE was recommended and QUARANTINE never was; at 1 s and 5 s it was
-  (EXECUTED 2026-12-28, default configuration, synthetic telemetry).
+- **Slow polling makes a collapse slow to recognize, no longer invisible.** Until
+  2026-12-29 a sudden total failure sampled every 10 s or slower never read as
+  CASCADING. The climb is now also measured per reading, so it is recognized at
+  the same reading as at 1 s: the fifth, with the default smoothing. That is
+  about 5 minutes at one reading a minute (EXECUTED 2026-12-29, spacings 0.1 s to
+  300 s, synthetic telemetry). The trade: a climb spread over many minutes is
+  judged like the same readings a second apart.
+- **Two total failures still get THROTTLE, at any polling speed.** One already
+  under way at the engine's first reading, because no climb is ever seen; and one
+  with low latency and no threat, because energy does not climb far enough into
+  the cascade band (EXECUTED 2026-12-29).
 - **Regime affinity weights are calibrated, not learned.** They are fitted to
   the archive's calibration points and validated by sweep and scenario tests.
   They are not derived from production data, because there is none.

@@ -255,3 +255,31 @@ class TestExplanationsStayUseful:
         run(engine, probing_campaign())
         final = run(engine, probing_campaign(), start=200.0)[-1]
         assert "AMX recalls" in final.explanation
+
+
+class TestPollingSpeedDoesNotHideACollapse:
+    """Until 2026-12-29 a collapse sampled every 10 s or slower only got THROTTLE."""
+
+    @staticmethod
+    def actions(frames: list[dict], spacing: float) -> list[str]:
+        engine = UREEngine()
+        return [
+            engine.observe(frame, now=1.0e9 + index * spacing).recommended_action.value
+            for index, frame in enumerate(frames)
+        ]
+
+    @pytest.mark.parametrize("spacing", [5.0, 10.0, 60.0, 300.0])
+    def test_a_sudden_collapse_is_quarantined_as_soon_as_at_one_second(self, spacing) -> None:
+        frames = [QUIET] * 10 + [COLLAPSED] * 20
+        baseline = self.actions(frames, 1.0)
+        assert "QUARANTINE" in baseline
+        slow = self.actions(frames, spacing)
+        assert slow.index("QUARANTINE") == baseline.index("QUARANTINE")
+        assert set(slow[slow.index("QUARANTINE") :]) == {"QUARANTINE"}
+
+    @pytest.mark.parametrize("spacing", [10.0, 60.0, 300.0])
+    def test_a_busy_system_is_still_only_throttled(self, spacing) -> None:
+        frames = [QUIET] * 10 + load_surge() + [load_surge()[-1]] * 20
+        actions = self.actions(frames, spacing)
+        assert "QUARANTINE" not in actions
+        assert actions[-1] == "THROTTLE"

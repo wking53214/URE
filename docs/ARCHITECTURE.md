@@ -136,6 +136,14 @@ Timestamps are re-based at the window start before the regression. Epoch
 seconds are ~1.7 × 10⁹; squaring them directly destroys the covariance term in
 float64. `test_uses_epoch_scale_timestamps_without_precision_loss` guards it.
 
+### Climb, for recognizing a collapse
+
+dV/dt is per second, so it fades as readings get further apart: the same collapse
+polled once a minute looks 60 times gentler. CASCADING is therefore judged on
+`climb`, the larger of dV/dt and the slope per reading. With readings a second or
+less apart the two agree or dV/dt is larger, so nothing changes. Everything else
+still uses dV/dt.
+
 ### Early warning
 
 `time_to_threshold()` projects forward at the current slope, turning "energy is
