@@ -414,7 +414,8 @@ What `UREEngine.observe(telemetry, *, now=None, scope="global")` accepts (EXECUT
 - **It recommends and enforces nothing.** The recommendation is not an authorization (see "Role Within ≡TACK").
 - **The tuning is synthetic.** The weights, bands and thresholds are not derived from production data; the tests run synthetic telemetry (`docs/PROVENANCE.md`, section 10).
 - **Not proven.** Nothing here proves stability; the energy function is a weighted heuristic.
-- **Slow polling can miss a collapse.** With readings 10 s or more apart, a sudden total failure was never read as `CASCADING` and `QUARANTINE` was never recommended, only `THROTTLE` (EXECUTED 2026-12-28; `docs/PROVENANCE.md`, section 10).
+- **Slow polling delays recognizing a collapse.** It takes about five readings with the default smoothing, so about 5 minutes at one reading a minute. Until 2026-12-29 a sudden collapse with readings 10 s or more apart was never recognized at all (EXECUTED; `docs/PROVENANCE.md`, section 10).
+- **Some total failures get `THROTTLE`, not `QUARANTINE`.** One already under way at the first reading, and one with low latency and no threat, at any polling speed (EXECUTED 2026-12-29; `docs/PROVENANCE.md`, section 10).
 - **Tests and evidence.** `pytest` gave 376 passed, 3 skipped without CNS and 437 passed with CNS 4.4.0 on 2026-12-10 at `69f3f51`; the three skips are the CNS gate tests, which need the `cns` extra. The counts move with every test added, so re-run `pytest` rather than rely on a number here.
 
 ## Documents

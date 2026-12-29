@@ -204,3 +204,27 @@ class TestLyapunovTrajectoryEngine:
         engine.reset()
         assert len(engine) == 0
         assert engine.energy == 0.0
+
+
+class TestClimb:
+    @staticmethod
+    def engine(spacing: float, energies: list[float]) -> LyapunovTrajectoryEngine:
+        engine = LyapunovTrajectoryEngine()
+        for index, energy in enumerate(energies):
+            engine.record(1.0e9 + index * spacing, energy)
+        return engine
+
+    def test_does_not_fade_when_readings_are_far_apart(self) -> None:
+        rising = [0.0, 0.2, 0.4, 0.6]
+        slow = self.engine(60.0, rising)
+        assert slow.derivative == pytest.approx(0.2 / 60.0)
+        assert slow.climb == pytest.approx(0.2)
+
+    def test_is_the_per_second_slope_when_readings_are_close(self) -> None:
+        fast = self.engine(0.1, [0.0, 0.2, 0.4, 0.6])
+        assert fast.climb == pytest.approx(fast.derivative) == pytest.approx(2.0)
+
+    def test_is_zero_when_steady_falling_or_empty(self) -> None:
+        assert self.engine(60.0, [0.6, 0.4, 0.2]).climb == 0.0
+        assert self.engine(60.0, [0.4, 0.4]).climb == 0.0
+        assert self.engine(60.0, []).climb == 0.0

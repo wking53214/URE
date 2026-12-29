@@ -259,6 +259,7 @@ class RegimeClassifier:
         volatility: float = 0.0,
         recall_strength: float = 0.0,
         dwell: float = 0.0,
+        climb: float | None = None,
     ) -> dict[SystemRegime, float]:
         """Unnormalized evidence for each candidate regime.
 
@@ -275,9 +276,13 @@ class RegimeClassifier:
         holding a constant defeats both. Like ``recall`` it is multiplicative
         and cannot fabricate a regime: with no hostile pressure the ATTACKED
         term is zero and no amount of dwell lifts it.
+
+        ``climb`` is how fast energy is rising for the purpose of CASCADING,
+        from :attr:`~ure_engine.lyapunov.LyapunovTrajectoryEngine.climb`, which
+        does not fade when readings are far apart. Defaults to ``derivative``.
         """
         normalized_energy = clamp(energy / self._energy_max)
-        rising = clamp(derivative / _TREND_SCALE)
+        rising = clamp((derivative if climb is None else climb) / _TREND_SCALE)
         falling = clamp(-derivative / _TREND_SCALE)
         erratic = clamp(volatility / _VOLATILITY_SCALE)
         recall = clamp(recall_strength)
@@ -356,6 +361,7 @@ class RegimeClassifier:
         volatility: float = 0.0,
         recall_strength: float = 0.0,
         dwell: float = 0.0,
+        climb: float | None = None,
     ) -> RegimeProfile:
         """Classify the current regime and report the full distribution."""
         # Guard non-finite inputs before they reach the affinity functions.
@@ -368,11 +374,12 @@ class RegimeClassifier:
             math.isfinite(energy)
             and math.isfinite(derivative)
             and math.isfinite(volatility)
+            and (climb is None or math.isfinite(climb))
         ):
             return RegimeProfile.unknown()
 
         scores = self.affinities(
-            state, energy, derivative, volatility, recall_strength, dwell
+            state, energy, derivative, volatility, recall_strength, dwell, climb
         )
         total = sum(scores.values())
 
