@@ -372,8 +372,10 @@ class TestSerializationAndIntrospection:
         assert "recovery_vector" in payload
 
     def test_json_is_canonical_and_reproducible(self) -> None:
-        assessment = settle(UREEngine(), ATTACK)
-        assert assessment.to_json() == assessment.to_json()
+        first = settle(UREEngine(), ATTACK)
+        second = settle(UREEngine(), ATTACK)
+        assert first is not second
+        assert first.to_json() == second.to_json()
 
     def test_explanation_names_the_regime_and_the_driver(self) -> None:
         assessment = settle(UREEngine(), OVERLOAD)
