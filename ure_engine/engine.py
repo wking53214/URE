@@ -171,8 +171,10 @@ class UREEngine:
     """The Universal Resilience Engine.
 
     Construct once per deployment and call :meth:`observe` (or
-    :meth:`evaluate`) on every request or telemetry tick. The engine holds all
-    the history; callers hold nothing.
+    :meth:`evaluate`) on every telemetry tick, with readings that summarize the
+    interval. One call per request is accepted but not advised: each verdict
+    applies to the whole system, so a few bad requests restrict the good ones.
+    The engine holds all the history; callers hold nothing.
     """
 
     __slots__ = (
@@ -386,7 +388,7 @@ class UREEngine:
                 derivative,
                 volatility=motion.volatility,
                 recall_strength=max(recall.strength, immunization.best_match),
-                dwell=dwell,
+                dwell=self._dwell.evidence(observed),
                 climb=self._lyapunov.climb,
             )
 
@@ -479,7 +481,7 @@ class UREEngine:
                 energy,
                 derivative,
                 volatility=motion.volatility,
-                dwell=dwell,
+                dwell=self._dwell.evidence(state),
                 climb=self._lyapunov.climb,
             )
             breakdown = self._resilience.compute(

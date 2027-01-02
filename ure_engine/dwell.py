@@ -264,6 +264,22 @@ class HostileDwell:
         self._value = clamp(self._value + (target - self._value) * (1.0 - math.exp(-dt / tau)))
         return self._value
 
+    def evidence(self, state: StateVector) -> float:
+        """Dwell as the classifier may use it on this observation.
+
+        The accumulator says hostile pressure HAS been elevated. It amplifies
+        the reading in front of it, so it must not do so when that reading is
+        not itself above normal: otherwise it amplifies whatever else is in the
+        pressure vector, including the ambient echo of attack memory, and a
+        memory capped to lose to NOMINAL on its own wins with its help. Scaled
+        in smoothly, and at full strength by the time excess reaches the margin,
+        so anything that can charge the accumulator gets all of it.
+        """
+        hostile = max(state.threat_pressure, state.adversarial_pressure)
+        if not math.isfinite(hostile):
+            return 0.0
+        return self._value * self._smoothstep((hostile - self._baseline) / _MARGIN)
+
     def export_state(self) -> dict[str, object]:
         """The learned state, for carrying across a restart.
 
