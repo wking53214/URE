@@ -907,3 +907,46 @@ def test_detection_speed_is_measured_in_seconds_not_observations() -> None:
     fast, slow = seconds_to_detect(1.0), seconds_to_detect(30.0)
     assert fast < slow, "a 30s poll detected sooner in wall time than a 1s poll"
     assert slow <= 120.0, f"a 30s poll took {slow:.0f}s to see a sustained 30% attack"
+
+
+# ---------------------------------------------------------------------------
+# A9. Past dwell amplifying memory (DEFENCE_DoS)
+# ---------------------------------------------------------------------------
+#
+# The memory cap holds only if nothing multiplies what is under it. Dwell
+# amplifies the ATTACKED affinity, and the pressure it amplifies includes
+# AMX's ambient echo, so a charged accumulator let memory count for more on
+# readings that were themselves healthy. Dwell now amplifies a reading only
+# when that reading is above this deployment's normal.
+# ---------------------------------------------------------------------------
+
+
+def test_restriction_ends_as_soon_as_remembered_probes_stop() -> None:
+    """Eight probes leave memory echoing and a little dwell behind. Neither is
+    present evidence, so nothing should stay restricted once they stop."""
+    last_restricted, _ = restricted_after_probes(8)
+    assert last_restricted <= 5, (
+        f"healthy traffic stayed restricted for {last_restricted}s after the probes"
+    )
+
+
+def test_a_per_request_feed_does_not_isolate_every_legitimate_request() -> None:
+    """One observation per request, one rejected request in ten, each new.
+
+    This isolated every legitimate request. Some still are (see the limit in
+    the README), so this pins the part dwell caused, not a clean result.
+    """
+    engine = UREEngine(UREConfig(**TUNED))
+    _, t = run(engine, BENIGN, 150)
+    isolated = total = 0
+    for index in range(2_000):
+        if index % 10 == 0:
+            engine.observe(probe(index), now=float(t))
+        else:
+            assessment = engine.observe(BENIGN, now=float(t))
+            if index >= 1_000:
+                total += 1
+                isolated += assessment.recommended_action.value in ("ISOLATE", "QUARANTINE")
+        t += 1
+
+    assert isolated / total < 0.80, f"{isolated}/{total} legitimate requests isolated"

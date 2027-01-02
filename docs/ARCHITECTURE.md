@@ -346,7 +346,9 @@ first_seen, tags)`.
 - **Dwell sees present evidence only.** It is fed the current observation and
   any match against memory that observation produced, never the ambient echo.
   Feeding it the echo turned one rejected request into about 86 minutes of
-  ISOLATE.
+  ISOLATE. The same holds at the output: dwell amplifies a reading only when
+  that reading is above this deployment's normal (`HostileDwell.evidence`), or
+  it multiplies the echo that the ambient cap keeps under NOMINAL.
 - **Exchange**: `export_profiles` / `import_profiles` round-trip so a fleet can
   pool what it has learned. Nothing in a profile is request content.
 
