@@ -101,6 +101,11 @@ observations: slow polling detects in fewer observations, not more, and has a
 floor of about two. Every "13 observations" figure in this repository is at one
 second per observation.
 
+A sudden collapse is recognized at any of these cadences, but it takes
+readings, not seconds: CASCADING arrived on the third failed reading at 5, 15
+and 30 second polls with this preset. At 30 seconds that is about a minute and
+a half before QUARANTINE is recommended.
+
 Pick the cadence against the CNS gate's `max_age` (default 60s) with room to
 spare. I would not poll slower than a quarter of it. That is a judgement, not a
 measurement.
@@ -222,8 +227,11 @@ Ship the kill switch in the same change, not after it.
 
 **Route it through the CNS gate, and do not act on the gate alone.** URE ships
 `UREGate` (`ure_engine/cns_connector.py`), which restates an assessment as a
-`cns.gate.GateResult`. sentinel_os already requires `cns.gate` (its README pins
-v4.1.0, the same tag URE pins), so the vocabulary is shared. The mapping:
+`cns.gate.GateResult`. sentinel_os already requires `cns.gate`, so the
+vocabulary is shared. Both repositories pinned CNS v5.0.0 on 2027-01-02. That
+pin moves often, so check `sentinel_os/requirements.txt` against URE's
+`pyproject.toml` before this stage: one environment cannot hold two versions.
+The mapping:
 
 | URE decision | CNS outcome | Stage 3 |
 |---|---|---|
@@ -383,12 +391,17 @@ on harm instead: corroborated memory being displaced.
 
 **Dwell timing is in seconds.** Covered above under poll cadence.
 
-**Not established.** Feeding URE one observation per request, with 10% of them
-hostile, holds ISOLATE. It does so identically with the flood term disabled, so
-it is neither of the above, and I did not investigate whether it is right. It
-does not apply to the polled, aggregated frames this adapter produces. It does
-apply to a per-request integration such as a gateway, so check it before
-reusing the engine that way.
+**Do not feed URE one observation per request.** It assesses a system, so each
+reading's verdict applies to everything, and a per-request feed hands each
+legitimate request the verdict the last bad one earned. Measured with this
+preset and one rejected request in ten, each with a new signature: 900 of 900
+legitimate requests isolated. Two causes. The hold-back (`restore_patience`)
+counts readings, so per request it counts requests, which is by design. And
+dwell amplified AMX's ambient echo on readings that were themselves healthy,
+which was a defect and is fixed: 600 of 900 now. Without signatures it is 400 of
+900. The same traffic fed as one summary per ten requests stays NOMINAL, which
+is how this adapter feeds it. At one bad request in fifty with signatures, about
+8% of legitimate requests are still isolated.
 
 **An architectural limit, not a defect.** Once every pressure clamps at 1.0,
 further escalation is invisible: a 10x increase produces a byte-identical state
